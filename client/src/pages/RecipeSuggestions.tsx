@@ -20,6 +20,8 @@ interface SuggestedRecipe {
   calories: number;
   image: string;
   isFavorite: boolean;
+  youtubeVideoId?: string;
+  steps?: string[];
 }
 
 export default function RecipeSuggestions() {
@@ -49,6 +51,9 @@ export default function RecipeSuggestions() {
     );
   };
 
+  // State for focus ingredients
+  const [focusIngredient, setFocusIngredient] = useState<string | null>(null);
+
   // Generate recipe suggestions based on selected items
   const generateRecipeSuggestions = async () => {
     if (selectedItems.length === 0) {
@@ -63,14 +68,22 @@ export default function RecipeSuggestions() {
     setIsGenerating(true);
     
     try {
-      // In a real app, we would call our backend API
-      // But for demo purposes, we'll simulate a response
+      // Prepare the request body with selected ingredients and focus ingredient if any
+      const requestBody: any = { 
+        ingredients: selectedItems
+      };
+      
+      // Add focus ingredient if set
+      if (focusIngredient) {
+        requestBody.focusIngredient = focusIngredient;
+      }
+      
       const response = await fetch('/api/recipe-suggestions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ingredients: selectedItems }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -79,6 +92,15 @@ export default function RecipeSuggestions() {
 
       const result = await response.json();
       setSuggestedRecipes(result);
+      
+      // If we have a focus ingredient, show a confirmation toast
+      if (focusIngredient) {
+        toast({
+          title: "Recipes generated",
+          description: `We've prioritized recipes that feature ${focusIngredient}.`,
+          variant: "default"
+        });
+      }
     } catch (error) {
       console.error('Error generating recipes:', error);
       
@@ -89,6 +111,32 @@ export default function RecipeSuggestions() {
       });
     } finally {
       setIsGenerating(false);
+    }
+  };
+  
+  // Set an ingredient as the focus ingredient
+  const setAsFocusIngredient = (itemName: string) => {
+    // If it's already the focus ingredient, unset it
+    if (focusIngredient === itemName.toLowerCase()) {
+      setFocusIngredient(null);
+      toast({
+        title: "Focus ingredient cleared",
+        description: "All ingredients will now be treated equally in recipe generation.",
+        variant: "default"
+      });
+    } else {
+      setFocusIngredient(itemName.toLowerCase());
+      
+      // Make sure the item is also selected
+      if (!selectedItems.includes(itemName.toLowerCase())) {
+        toggleItemSelection(itemName.toLowerCase());
+      }
+      
+      toast({
+        title: "Focus ingredient set",
+        description: `Recipes will now feature ${capitalizeWords(itemName)} as a main ingredient.`,
+        variant: "default"
+      });
     }
   };
 
@@ -154,11 +202,20 @@ export default function RecipeSuggestions() {
               {selectedItems.map(item => (
                 <div 
                   key={item}
-                  className="bg-teal-100 text-teal-800 px-3 py-1 rounded-full text-sm flex items-center"
+                  className={`${focusIngredient === item 
+                    ? 'bg-orange-100 text-orange-800 border border-orange-300' 
+                    : 'bg-teal-100 text-teal-800'
+                  } px-3 py-1 rounded-full text-sm flex items-center`}
                 >
                   <span>{capitalizeWords(item)}</span>
+                  {focusIngredient === item && (
+                    <span className="ml-1 text-xs text-orange-700">(Featured)</span>
+                  )}
                   <button 
-                    className="ml-2 text-teal-600 hover:text-teal-800"
+                    className={`ml-2 ${focusIngredient === item 
+                      ? 'text-orange-600 hover:text-orange-800' 
+                      : 'text-teal-600 hover:text-teal-800'
+                    }`}
                     onClick={() => toggleItemSelection(item)}
                   >
                     &times;
@@ -216,11 +273,37 @@ export default function RecipeSuggestions() {
                     htmlFor={`item-${item.id}`}
                     className="flex-1 cursor-pointer"
                   >
-                    {capitalizeWords(item.name)}
+                    <div className="flex items-center">
+                      <span>{capitalizeWords(item.name)}</span>
+                      {focusIngredient === item.name.toLowerCase() && (
+                        <span className="ml-2 bg-orange-100 text-orange-800 text-xs px-2 py-0.5 rounded-full">
+                          Featured
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-gray-500">
                       Location: {item.location}
                     </div>
                   </label>
+                  
+                  {/* Feature this ingredient button */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`ml-2 p-1.5 h-8 rounded-full ${
+                      focusIngredient === item.name.toLowerCase() 
+                      ? 'bg-orange-100 text-orange-700 hover:bg-orange-200' 
+                      : 'text-gray-400 hover:text-gray-700'
+                    }`}
+                    onClick={() => setAsFocusIngredient(item.name)}
+                    title={focusIngredient === item.name.toLowerCase() 
+                      ? "Remove as feature ingredient" 
+                      : "Feature this ingredient"}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill={focusIngredient === item.name.toLowerCase() ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -233,16 +316,25 @@ export default function RecipeSuggestions() {
             <h2 className="text-lg font-semibold mb-3">Suggested Recipes</h2>
             
             {/* Inventory-only constraint banner */}
-            <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 mb-4 flex items-start">
-              <div className="bg-teal-500 text-white p-1 rounded-full mr-3 mt-0.5">
+            <div className={`${focusIngredient ? 'bg-orange-50 border-orange-200' : 'bg-teal-50 border-teal-200'} border rounded-lg p-3 mb-4 flex items-start`}>
+              <div className={`${focusIngredient ? 'bg-orange-500' : 'bg-teal-500'} text-white p-1 rounded-full mr-3 mt-0.5`}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                   <polyline points="22 4 12 14.01 9 11.01"></polyline>
                 </svg>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-teal-800">Custom-Selected Ingredients Only</h3>
-                <p className="text-xs text-teal-700">These recipes use <span className="font-semibold">only</span> the ingredients you specifically selected.</p>
+                {focusIngredient ? (
+                  <>
+                    <h3 className="text-sm font-medium text-orange-800">Featuring: {capitalizeWords(focusIngredient)}</h3>
+                    <p className="text-xs text-orange-700">These recipes highlight <span className="font-semibold">{capitalizeWords(focusIngredient)}</span> as a main ingredient while using only your selected items.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-sm font-medium text-teal-800">Custom-Selected Ingredients Only</h3>
+                    <p className="text-xs text-teal-700">These recipes use <span className="font-semibold">only</span> the ingredients you specifically selected.</p>
+                  </>
+                )}
               </div>
             </div>
             
@@ -298,6 +390,19 @@ export default function RecipeSuggestions() {
                     
                     <Button
                       className="w-full bg-teal-500 hover:bg-teal-600"
+                      onClick={() => navigate(`/cooking-instructions`, { 
+                        state: { 
+                          recipe: {
+                            id: recipe.id,
+                            title: recipe.title,
+                            image: recipe.image,
+                            description: recipe.description,
+                            youtubeVideoId: recipe.youtubeVideoId,
+                            steps: recipe.steps || [],
+                            ingredients: recipe.ingredients
+                          }
+                        }
+                      })}
                     >
                       View Full Recipe
                     </Button>

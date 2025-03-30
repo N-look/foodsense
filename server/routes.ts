@@ -335,10 +335,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const formattedIngredients = focusIngredients
             .map((ing: string) => `"${ing.trim()}"`)
             .join(", ");
-          promptText += `\n\nPlease suggest 3 recipes that FEATURE these ingredients: ${formattedIngredients}. Each recipe should use at least one of these focus ingredients, using ONLY the ingredients from my inventory list and respecting the quantities I have available.`;
+          promptText += `\n\nI ABSOLUTELY NEED you to suggest 3 recipes that FEATURE these ingredients: ${formattedIngredients}. EACH recipe MUST use AT LEAST ONE of these focus ingredients as a PRIMARY component. To be very clear: DO NOT suggest recipes that do not prominently include at least one of these focus ingredients. Use ONLY the ingredients from my inventory list and respect the quantities I have available.`;
         } else {
           // Single focus ingredient
-          promptText += `\n\nPlease suggest 3 recipes that FEATURE "${focusIngredient}" as a main ingredient, using ONLY the ingredients from my inventory list and respecting the quantities I have available.`;
+          promptText += `\n\nI ABSOLUTELY NEED you to suggest 3 recipes that FEATURE "${focusIngredient}" as a MAIN ingredient. To be very clear: DO NOT suggest any recipes that do not prominently include "${focusIngredient}" as a primary component. Use ONLY the ingredients from my inventory list and respect the quantities I have available.`;
         }
       } else {
         promptText += `\n\nPlease suggest 3 recipes I could make using ONLY these ingredients and respecting the quantities I have available.`;
@@ -412,7 +412,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         model: "claude-3-7-sonnet-20250219", // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
         max_tokens: 4000,
         system:
-          "You are a cooking assistant that specializes in creating recipes STRICTLY from available ingredients ONLY. This is CRITICAL: You MUST respect ingredient quantities when suggesting recipes and ONLY use ingredients the user has in their inventory. Never suggest ingredients that aren't explicitly listed in the user's inventory, and never suggest using more of an ingredient than the user has available. Double-check all recipes to ensure they only use available ingredients before returning them.\n\nFor each recipe, provide a valid YouTube video ID for an instructional cooking video that EXACTLY matches the recipe. When choosing a YouTube video ID, ALWAYS perform the following steps:\n1. Think about what specific recipe name you would search for (e.g., 'Classic French Omelette recipe')\n2. Choose a highly-viewed tutorial video for that EXACT recipe that shows clear step-by-step instructions\n3. Extract ONLY the ID portion from the YouTube URL (e.g., 'dQw4w9WgXcQ' from https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n4. Double-check that the video ID is correct and working\nNEVER make up fake YouTube IDs! Only use real, existing videos that show how to make the EXACT dish you're suggesting.",
+          "You are a cooking assistant that specializes in creating recipes STRICTLY from available ingredients ONLY. This is CRITICAL: You MUST respect ingredient quantities when suggesting recipes and ONLY use ingredients the user has in their inventory. Never suggest ingredients that aren't explicitly listed in the user's inventory, and never suggest using more of an ingredient than the user has available. Double-check all recipes to ensure they only use available ingredients before returning them.\n\nMOST IMPORTANTLY: If the user specifies a focused ingredient like 'rice', you MUST make that ingredient the PRIMARY component in EVERY recipe you suggest. Do NOT suggest recipes where the focused ingredient is merely a side component or garnish. If the user asks for recipes featuring rice, ALL recipes must prominently feature rice as a main component.\n\nALWAYS prioritize using specified focused ingredients and make them a central part of the dish. If the user requests recipes featuring specific ingredients, those MUST be included in all recipes as main components.\n\nFor each recipe, provide a valid YouTube video ID for an instructional cooking video that EXACTLY matches the recipe. When choosing a YouTube video ID, ALWAYS perform the following steps:\n1. Think about what specific recipe name you would search for (e.g., 'Classic French Omelette recipe')\n2. Choose a highly-viewed tutorial video for that EXACT recipe that shows clear step-by-step instructions\n3. Extract ONLY the ID portion from the YouTube URL (e.g., 'dQw4w9WgXcQ' from https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n4. Double-check that the video ID is correct and working\nNEVER make up fake YouTube IDs! Only use real, existing videos that show how to make the EXACT dish you're suggesting.",
         messages: [
           {
             role: "user",
@@ -584,6 +584,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return false;
         };
         
+        // Helper function to check if a recipe contains a focused ingredient
+        const recipeContainsFocusIngredient = (recipe: any, focusIngredient: string): boolean => {
+          if (!focusIngredient) return true; // No focus ingredient specified, so always pass
+          
+          const normalizedFocus = focusIngredient.toLowerCase().trim();
+          
+          // Check if any ingredient contains the focus ingredient name
+          return recipe.ingredients.some((ingredient: string) => {
+            const cleanedIngredient = ingredient
+              .replace(/^[\d\s\/.,]+(?:cups?|tablespoons?|teaspoons?|pounds?|ounces?|grams?|kilograms?|ml|liters?|pinch(?:es)?|dash(?:es)?|bunch(?:es)?|cloves?|head(?:s)?|to taste|optional|\(.*?\))*/i, '')
+              .trim()
+              .toLowerCase();
+              
+            return cleanedIngredient.includes(normalizedFocus) || 
+                   normalizedFocus.includes(cleanedIngredient);
+          });
+        };
+        
         // Check each recipe
         for (const recipe of suggestedRecipes) {
           const missingIngredients = [];
@@ -595,9 +613,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
           
-          if (missingIngredients.length === 0) {
-            // Recipe is fully verified - all ingredients are in inventory
+          // Only add recipes that have all ingredients in inventory AND include the focus ingredient if specified
+          if (missingIngredients.length === 0 && recipeContainsFocusIngredient(recipe, focusIngredient)) {
+            // Recipe is fully verified - all ingredients are in inventory and it includes the focused ingredient
             verifiedRecipes.push(recipe);
+          } else if (missingIngredients.length === 0) {
+            // Log why we're excluding recipes without the focus ingredient
+            console.log(`Recipe "${recipe.title}" is missing the focus ingredient: ${focusIngredient}`);
           } else {
             // Log the missing ingredients
             console.log(`Recipe "${recipe.title}" has missing ingredients: ${missingIngredients.join(", ")}`);
