@@ -362,7 +362,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
             <Button 
               variant="link" 
               className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
-              onClick={() => navigate('/recipes')}
+              onClick={() => navigate('/past-recipes')}
             >
               See All
             </Button>
@@ -393,9 +393,9 @@ export default function Home({ onStartNewSession }: HomeProps) {
               <p className="text-gray-500 mb-4">You haven't saved any recipes yet</p>
               <Button 
                 className="bg-teal-500 hover:bg-teal-600"
-                onClick={() => navigate('/recipes')}
+                onClick={() => navigate('/auto-recipes')}
               >
-                Explore Recipes
+                Discover Recipes
               </Button>
             </div>
           ) : (

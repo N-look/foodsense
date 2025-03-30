@@ -307,8 +307,15 @@ export default function RecipeDetailsModal({
       // Close the modal after successful operation
       setIsOpen(false);
       
-      // Navigate to home page to show past recipes
-      navigate('/');
+      // Check current path to determine navigation behavior
+      const currentPath = window.location.pathname;
+      
+      // Don't navigate away if already on the past-recipes page or recipes page
+      // This keeps users on their current view after marking a recipe as used
+      if (currentPath !== '/past-recipes' && currentPath !== '/recipes') {
+        // Only navigate to past-recipes if not already there
+        navigate('/past-recipes');
+      }
       
     } catch (error) {
       console.error("Error marking recipe as used:", error);

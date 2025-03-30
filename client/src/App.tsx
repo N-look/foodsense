@@ -12,6 +12,7 @@ import RecipeSuggestions from "@/pages/RecipeSuggestions";
 import RecipePrompt from "@/pages/RecipePrompt";
 import AutoRecipes from "@/pages/AutoRecipes";
 import CookingInstructions from "@/pages/CookingInstructions";
+import PastRecipes from "@/pages/PastRecipes";
 import { useState } from "react";
 
 function Router() {
@@ -102,6 +103,9 @@ function Router() {
       </Route>
       <Route path="/cooking-instructions">
         <CookingInstructions />
+      </Route>
+      <Route path="/past-recipes">
+        <PastRecipes />
       </Route>
       <Route>
         <NotFound />
