@@ -515,9 +515,10 @@ export default function RecipeDetailsModal({
               className="w-full flex justify-center items-center gap-1 border-purple-200 text-purple-700 hover:bg-purple-50"
               onClick={markAsUsed}
               disabled={isMarkingAsUsed}
+              title="Using this recipe will automatically deduct required ingredients from your inventory"
             >
               <Bookmark className="h-4 w-4" />
-              {isMarkingAsUsed ? "Saving..." : "Mark Recipe as Used"}
+              {isMarkingAsUsed ? "Saving..." : "Cook This Recipe & Update Inventory"}
             </Button>
             
             {/* Close and Start Cooking buttons - Second row */}
