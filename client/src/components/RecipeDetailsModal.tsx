@@ -300,16 +300,15 @@ export default function RecipeDetailsModal({
         duration: 5000, // 5 seconds
       });
       
-      // Invalidate inventory queries to refresh data
+      // Invalidate inventory and past recipes queries to refresh data
       queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/past-recipes'] });
       
       // Close the modal after successful operation
       setIsOpen(false);
       
-      // Navigate to past recipes page if we're not already there
-      if (!window.location.pathname.includes('past-recipes')) {
-        navigate('/recipes');
-      }
+      // Navigate to home page to show past recipes
+      navigate('/');
       
     } catch (error) {
       console.error("Error marking recipe as used:", error);
