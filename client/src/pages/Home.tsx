@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -60,7 +60,16 @@ export default function Home({ onStartNewSession }: HomeProps) {
   ];
 
   // Sample past recipes (empty initially)
-  const pastRecipes: Recipe[] = [];
+  // Load past recipes from localStorage
+  const [pastRecipes, setPastRecipes] = useState<Recipe[]>([]);
+  
+  // Load past recipes on component mount
+  useEffect(() => {
+    const storedPastRecipes = localStorage.getItem('pastRecipes');
+    if (storedPastRecipes) {
+      setPastRecipes(JSON.parse(storedPastRecipes));
+    }
+  }, []);
 
   // Fetch inventory items with optional location filter
   const { data: inventoryItems = [], isLoading } = useQuery({

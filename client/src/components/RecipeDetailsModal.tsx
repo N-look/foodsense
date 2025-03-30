@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Clock, Flame, Share2, ChefHat, ArrowRight, Check } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 interface RecipeDetailsModalProps {
   recipe: {
@@ -64,6 +65,7 @@ export default function RecipeDetailsModal({
   
   const [isFavorite, setIsFavorite] = useState(recipe.isFavorite);
   const [, navigate] = useLocation();
+  const { toast } = useToast();
   
   // Extract nutrition info with defaults
   const nutrition = recipe.nutrition || {
@@ -278,18 +280,57 @@ export default function RecipeDetailsModal({
                 })
                 .then(response => {
                   if (response.ok) {
+                    // Get existing past recipes from localStorage or create empty array
+                    const existingPastRecipes = JSON.parse(localStorage.getItem('pastRecipes') || '[]');
+                    
+                    // Create recipe object to save
+                    const recipeToSave = {
+                      id: recipe.id,
+                      title: recipe.title,
+                      chef: "Made by You",
+                      chefImage: "https://randomuser.me/api/portraits/lego/1.jpg",
+                      duration: recipe.cookTime,
+                      image: recipe.image,
+                      calories: recipe.calories,
+                      cookTime: recipe.cookTime,
+                      madeDate: new Date().toISOString(),
+                      mealType: recipe.mealType || null
+                    };
+                    
+                    // Add to the beginning of the array (newest first)
+                    existingPastRecipes.unshift(recipeToSave);
+                    
+                    // Store back in localStorage
+                    localStorage.setItem('pastRecipes', JSON.stringify(existingPastRecipes));
+                    
                     // Show success message
-                    alert("Recipe marked as made! Ingredients have been deducted from your inventory.");
+                    toast({
+                      title: "Recipe saved!",
+                      description: "Ingredients have been deducted and recipe saved to Past Recipes.",
+                      duration: 3000,
+                    });
+                    
                     // Close the modal
                     setIsOpen(false);
+                    
+                    // Navigate back to home
+                    navigate("/");
                   } else {
                     // Show error message
-                    alert("Failed to update inventory. Please try again.");
+                    toast({
+                      title: "Error",
+                      description: "Failed to update inventory. Please try again.",
+                      variant: "destructive",
+                    });
                   }
                 })
                 .catch(error => {
                   console.error('Error marking recipe as used:', error);
-                  alert("An error occurred. Please try again.");
+                  toast({
+                    title: "Error",
+                    description: "An error occurred. Please try again.",
+                    variant: "destructive",
+                  });
                 });
               }}
             >
