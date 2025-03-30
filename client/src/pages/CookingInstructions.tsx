@@ -140,13 +140,22 @@ export default function CookingInstructions() {
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               ></iframe>
             </div>
-            <Button 
-              variant="outline" 
-              className="w-full"
-              onClick={() => setInstructionType(null)}
-            >
-              Back to Options
-            </Button>
+            <div className="flex flex-col gap-3">
+              <Button
+                className="w-full bg-red-600 hover:bg-red-700 text-white"
+                onClick={() => window.open(`https://www.youtube.com/watch?v=${youtubeVideoId}`, '_blank')}
+              >
+                <Play className="h-4 w-4 mr-2" />
+                Open in YouTube
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => setInstructionType(null)}
+              >
+                Back to Options
+              </Button>
+            </div>
           </div>
         )}
 
