@@ -56,23 +56,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
     return "Good Evening";
   };
 
-  // Sample featured recipes
-  const featuredRecipes: Recipe[] = [
-    {
-      id: 1,
-      title: "Asian white noodle with extra seafood",
-      chef: "James Spader",
-      chefImage: "https://randomuser.me/api/portraits/men/32.jpg",
-      duration: "20 Min"
-    },
-    {
-      id: 2,
-      title: "Healthy salad with fresh vegetables",
-      chef: "Olivia Chen",
-      chefImage: "https://randomuser.me/api/portraits/women/44.jpg",
-      duration: "15 Min"
-    }
-  ];
+  // We'll dynamically generate recipe suggestions based on inventory
 
   // Fetch past recipes from API
   const { data: pastRecipesData, isLoading: isPastRecipesLoading } = useQuery({
@@ -175,10 +159,10 @@ export default function Home({ onStartNewSession }: HomeProps) {
           <h1 className="text-2xl font-bold text-gray-900">Alena Sabyan</h1>
         </header>
 
-        {/* Featured section */}
+        {/* Explore Recipes section */}
         <section className="px-5 mb-6">
           <div className="flex justify-between items-center mb-3">
-            <h2 className="text-xl font-semibold text-gray-900">Featured</h2>
+            <h2 className="text-xl font-semibold text-gray-900">Explore Recipes</h2>
             <Button 
               variant="link" 
               className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
@@ -188,31 +172,60 @@ export default function Home({ onStartNewSession }: HomeProps) {
             </Button>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
-            {featuredRecipes.map((recipe) => (
-              <div 
-                key={recipe.id} 
-                className="flex-shrink-0 w-64 h-36 bg-teal-400 rounded-xl relative overflow-hidden shadow-sm"
-                onClick={() => navigate('/recipes')}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
-                <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
-                  <h3 className="font-medium text-sm leading-tight mb-2">{recipe.title}</h3>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center">
-                      <div className="w-6 h-6 rounded-full bg-gray-200 overflow-hidden mr-1.5">
-                        <img src={recipe.chefImage} alt={recipe.chef} className="w-full h-full object-cover" />
+            {!isPastRecipesLoading && inventoryItems.length > 0 ? (
+              <>
+                <div 
+                  className="flex-shrink-0 w-64 h-36 bg-gradient-to-r from-amber-400 to-amber-500 rounded-xl relative overflow-hidden shadow-sm"
+                  onClick={() => navigate('/recipe-prompt')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
+                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                    <h3 className="font-medium text-sm leading-tight mb-2">Breakfast Ideas</h3>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
+                          <ChefHat className="w-4 h-4 text-white" />
+                        </div>
+                        <span className="text-xs">Based on your ingredients</span>
                       </div>
-                      <span className="text-xs">{recipe.chef}</span>
-                    </div>
-                    <div className="flex items-center text-xs">
-                      <Clock className="w-3.5 h-3.5 mr-1" />
-                      <span>{recipe.duration}</span>
+                      <div className="flex items-center text-xs">
+                        <Clock className="w-3.5 h-3.5 mr-1" />
+                        <span>15-30 Min</span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+                <div 
+                  className="flex-shrink-0 w-64 h-36 bg-gradient-to-r from-teal-400 to-teal-500 rounded-xl relative overflow-hidden shadow-sm"
+                  onClick={() => navigate('/recipe-prompt')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
+                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                    <h3 className="font-medium text-sm leading-tight mb-2">Quick & Healthy Meals</h3>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
+                          <ChefHat className="w-4 h-4 text-white" />
+                        </div>
+                        <span className="text-xs">From your fridge</span>
+                      </div>
+                      <div className="flex items-center text-xs">
+                        <Clock className="w-3.5 h-3.5 mr-1" />
+                        <span>20 Min</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                {[1, 2].map((i) => (
+                  <div key={i} className="flex-shrink-0 w-64 h-36 bg-gray-200 rounded-xl animate-pulse"></div>
+                ))}
+              </>
+            )}
           </div>
         </section>
 
