@@ -469,8 +469,15 @@ export default function RecipeDetailsModal({
             
             {/* Close and Start Cooking buttons - Second row */}
             <div className="flex gap-2 w-full">
-              <Button variant="outline" className="flex-1" onClick={() => setIsOpen(false)}>
-                Close
+              <Button 
+                variant="outline" 
+                className="flex-1" 
+                onClick={() => {
+                  // Just close the modal - parent component will handle the state change
+                  setIsOpen(false);
+                }}
+              >
+                Back to Recipes
               </Button>
               <Button 
                 className="flex-1 bg-teal-600 hover:bg-teal-700"
