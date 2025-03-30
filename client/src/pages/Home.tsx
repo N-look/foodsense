@@ -1,43 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat, LogOut } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat } from "lucide-react";
 
 import InventoryItem from "@/components/InventoryItem";
 import Navigation from "@/components/Navigation";
-import RecipeDetailsModal from "@/components/RecipeDetailsModal";
 import { Button } from "@/components/ui/button";
 import { capitalizeWords } from "@/lib/utils";
-import { useInventory } from "@/hooks/useInventory";
-import { useAuth } from "@/hooks/use-auth";
 
 interface Recipe {
   id: number;
   title: string;
-  chef?: string;
-  chefImage?: string;
-  duration?: string;
+  chef: string;
+  chefImage: string;
+  duration: string;
   image?: string;
   calories?: number;
   cookTime?: string;
-  description?: string;
-  recipeId?: string;
-}
-
-interface PastRecipe {
-  id: number;
-  recipeId: string;
-  title: string;
-  description: string;
-  image: string;
-  cookTime: string;
-  calories: number;
-  ingredients: string[];
-  steps: string[];
-  youtubeVideoId: string | null;
-  addedDate: string;
 }
 
 interface HomeProps {
@@ -48,9 +29,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
   const [, navigate] = useLocation();
   const [filterLocation, setFilterLocation] = useState<string | null>(null);
   const [showInventoryDialog, setShowInventoryDialog] = useState(false);
-  const [selectedRecipe, setSelectedRecipe] = useState<any | null>(null);
   const { toast } = useToast();
-  const { user, logoutMutation } = useAuth();
   
   // Time of day greeting
   const getGreeting = () => {
@@ -60,49 +39,38 @@ export default function Home({ onStartNewSession }: HomeProps) {
     return "Good Evening";
   };
 
-  // We'll dynamically generate recipe suggestions based on inventory
+  // Sample featured recipes
+  const featuredRecipes: Recipe[] = [
+    {
+      id: 1,
+      title: "Asian white noodle with extra seafood",
+      chef: "James Spader",
+      chefImage: "https://randomuser.me/api/portraits/men/32.jpg",
+      duration: "20 Min"
+    },
+    {
+      id: 2,
+      title: "Healthy salad with fresh vegetables",
+      chef: "Olivia Chen",
+      chefImage: "https://randomuser.me/api/portraits/women/44.jpg",
+      duration: "15 Min"
+    }
+  ];
 
-  // Fetch past recipes from API
-  const { data: pastRecipesData, isLoading: isPastRecipesLoading } = useQuery({
-    queryKey: ['/api/past-recipes'],
-    queryFn: async () => {
-      const response = await fetch('/api/past-recipes');
-      if (!response.ok) {
-        throw new Error('Failed to fetch past recipes');
-      }
+  // Sample past recipes (empty initially)
+  const pastRecipes: Recipe[] = [];
+
+  // Fetch inventory items with optional location filter
+  const { data: inventoryItems = [], isLoading } = useQuery({
+    queryKey: ['/api/inventory', filterLocation],
+    queryFn: async ({ queryKey }) => {
+      const location = queryKey[1];
+      const url = location ? `/api/inventory?location=${location}` : '/api/inventory';
+      const response = await fetch(url, { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch inventory items');
       return response.json();
     }
   });
-  
-  // Convert PastRecipe[] to Recipe[] format for display
-  const pastRecipes: Recipe[] = (pastRecipesData || []).map((recipe: PastRecipe) => ({
-    id: recipe.id,
-    title: recipe.title,
-    image: recipe.image,
-    calories: recipe.calories,
-    cookTime: recipe.cookTime,
-    description: recipe.description,
-    recipeId: recipe.recipeId
-  }));
-
-  // Get inventory hooks
-  const { 
-    updateInventoryItem,
-    deleteInventoryItem,
-    inventoryItems: allInventoryItems,
-    isLoading: isLoadingAll,
-    getItemsByLocation,
-    getLoadingStateByLocation
-  } = useInventory();
-  
-  // Use the helper functions to get the appropriate items and loading state
-  const inventoryItems = filterLocation 
-    ? getItemsByLocation(filterLocation)
-    : allInventoryItems;
-    
-  const isLoading = filterLocation
-    ? getLoadingStateByLocation(filterLocation)
-    : isLoadingAll;
 
   // Handle filter change
   const handleFilterChange = (location: string | null) => {
@@ -113,13 +81,22 @@ export default function Home({ onStartNewSession }: HomeProps) {
   // Handle delete item
   const handleDeleteItem = async (id: number) => {
     try {
-      await deleteInventoryItem.mutateAsync(id);
+      await fetch(`/api/inventory/${id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
       
       toast({
         title: "Item removed",
         description: "The item has been removed from your inventory",
         variant: "default",
       });
+      
+      // Invalidate inventory query to refresh data
+      const queryClient = (window as any).__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__?.getClientState();
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ['/api/inventory', filterLocation] });
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -132,13 +109,30 @@ export default function Home({ onStartNewSession }: HomeProps) {
   // Handle edit item
   const handleEditItem = async (id: number, updates: { quantity?: string, unit?: string }) => {
     try {
-      await updateInventoryItem.mutateAsync({ id, data: updates });
+      const response = await fetch(`/api/inventory/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updates),
+        credentials: 'include'
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to update item');
+      }
       
       toast({
         title: "Item updated",
         description: "The item has been updated in your inventory",
         variant: "default",
       });
+      
+      // Invalidate inventory query to refresh data
+      const queryClient = (window as any).__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__?.getClientState();
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ['/api/inventory', filterLocation] });
+      }
     } catch (error) {
       toast({
         title: "Error",
@@ -156,26 +150,17 @@ export default function Home({ onStartNewSession }: HomeProps) {
           <div className="flex items-center text-gray-400 mb-1.5">
             <span className="mr-2">☀️</span>
             <span>{getGreeting()}</span>
-            <div className="ml-auto flex items-center gap-3">
-              <button
-                onClick={() => logoutMutation.mutate()}
-                className="flex items-center text-gray-500 hover:text-primary transition-colors"
-                title="Logout"
-              >
-                <LogOut className="h-5 w-5" />
-              </button>
+            <div className="ml-auto">
               <ShoppingCart className="h-6 w-6" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            {user ? user.name : 'Welcome'}
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900">Alena Sabyan</h1>
         </header>
 
-        {/* Explore Recipes section */}
+        {/* Featured section */}
         <section className="px-5 mb-6">
           <div className="flex justify-between items-center mb-3">
-            <h2 className="text-xl font-semibold text-gray-900">Explore Recipes</h2>
+            <h2 className="text-xl font-semibold text-gray-900">Featured</h2>
             <Button 
               variant="link" 
               className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
@@ -185,124 +170,31 @@ export default function Home({ onStartNewSession }: HomeProps) {
             </Button>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
-            {!isPastRecipesLoading && inventoryItems.length > 0 ? (
-              <>
-                <div 
-                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-md"
-                  onClick={() => navigate('/recipe-prompt')}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-tr from-amber-600/80 to-amber-400/80 z-10"></div>
-                  <img 
-                    src="https://images.unsplash.com/photo-1620167792722-ae2b380105c5?q=80&w=1470&auto=format&fit=crop" 
-                    alt="Breakfast" 
-                    className="w-full h-full object-cover absolute inset-0"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
-                    <h3 className="font-medium text-sm leading-tight mb-2">Breakfast Ideas</h3>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
-                          <ChefHat className="w-4 h-4 text-white" />
-                        </div>
-                        <span className="text-xs">Based on your ingredients</span>
+            {featuredRecipes.map((recipe) => (
+              <div 
+                key={recipe.id} 
+                className="flex-shrink-0 w-64 h-36 bg-teal-400 rounded-xl relative overflow-hidden shadow-sm"
+                onClick={() => navigate('/recipes')}
+                style={{ cursor: 'pointer' }}
+              >
+                <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
+                <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                  <h3 className="font-medium text-sm leading-tight mb-2">{recipe.title}</h3>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center">
+                      <div className="w-6 h-6 rounded-full bg-gray-200 overflow-hidden mr-1.5">
+                        <img src={recipe.chefImage} alt={recipe.chef} className="w-full h-full object-cover" />
                       </div>
-                      <div className="flex items-center text-xs">
-                        <Clock className="w-3.5 h-3.5 mr-1" />
-                        <span>15-30 Min</span>
-                      </div>
+                      <span className="text-xs">{recipe.chef}</span>
+                    </div>
+                    <div className="flex items-center text-xs">
+                      <Clock className="w-3.5 h-3.5 mr-1" />
+                      <span>{recipe.duration}</span>
                     </div>
                   </div>
                 </div>
-                <div 
-                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-md"
-                  onClick={() => navigate('/recipe-prompt')}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-tr from-teal-600/80 to-teal-400/80 z-10"></div>
-                  <img 
-                    src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=1480&auto=format&fit=crop" 
-                    alt="Healthy meal" 
-                    className="w-full h-full object-cover absolute inset-0"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
-                    <h3 className="font-medium text-sm leading-tight mb-2">Quick & Healthy Meals</h3>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
-                          <ChefHat className="w-4 h-4 text-white" />
-                        </div>
-                        <span className="text-xs">From your fridge</span>
-                      </div>
-                      <div className="flex items-center text-xs">
-                        <Clock className="w-3.5 h-3.5 mr-1" />
-                        <span>20 Min</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div 
-                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-md"
-                  onClick={() => navigate('/recipe-prompt')}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-tr from-blue-600/80 to-blue-400/80 z-10"></div>
-                  <img 
-                    src="https://images.unsplash.com/photo-1565958011703-44f9829ba187?q=80&w=1465&auto=format&fit=crop" 
-                    alt="Dinner" 
-                    className="w-full h-full object-cover absolute inset-0"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
-                    <h3 className="font-medium text-sm leading-tight mb-2">Dinner Favorites</h3>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
-                          <ChefHat className="w-4 h-4 text-white" />
-                        </div>
-                        <span className="text-xs">From your inventory</span>
-                      </div>
-                      <div className="flex items-center text-xs">
-                        <Clock className="w-3.5 h-3.5 mr-1" />
-                        <span>25 Min</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div 
-                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-md"
-                  onClick={() => navigate('/recipe-prompt')}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-tr from-purple-600/80 to-purple-400/80 z-10"></div>
-                  <img 
-                    src="https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?q=80&w=1374&auto=format&fit=crop" 
-                    alt="Desserts" 
-                    className="w-full h-full object-cover absolute inset-0"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
-                    <h3 className="font-medium text-sm leading-tight mb-2">Simple Desserts</h3>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
-                          <ChefHat className="w-4 h-4 text-white" />
-                        </div>
-                        <span className="text-xs">From your pantry</span>
-                      </div>
-                      <div className="flex items-center text-xs">
-                        <Clock className="w-3.5 h-3.5 mr-1" />
-                        <span>25 Min</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex-shrink-0 w-64 h-36 bg-gray-200 rounded-xl animate-pulse"></div>
-                ))}
-              </>
-            )}
+              </div>
+            ))}
           </div>
         </section>
 
@@ -359,77 +251,6 @@ export default function Home({ onStartNewSession }: HomeProps) {
             </div>
           </div>
         </section>
-        
-        {/* Inventory Items section */}
-        <section className="px-5 mb-6">
-          <div className="flex justify-between items-center mb-3">
-            <h2 className="text-xl font-semibold text-gray-900">My Inventory</h2>
-            <Button 
-              variant="link" 
-              className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
-              onClick={() => setShowInventoryDialog(true)}
-            >
-              See All
-            </Button>
-          </div>
-          
-          {isLoading ? (
-            // Loading state
-            <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex-shrink-0 w-36 h-32 bg-gray-200 rounded-xl animate-pulse"></div>
-              ))}
-            </div>
-          ) : inventoryItems.length === 0 ? (
-            // Empty state
-            <div className="bg-white rounded-xl p-6 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
-                <ShoppingCart className="h-8 w-8 text-gray-400" />
-              </div>
-              <p className="text-gray-500 mb-4">Your inventory is empty</p>
-              <Button 
-                className="bg-teal-500 hover:bg-teal-600"
-                onClick={() => navigate('/camera')}
-              >
-                Add Items Now
-              </Button>
-            </div>
-          ) : (
-            // Inventory items horizontal scroll
-            <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
-              {inventoryItems.slice(0, 10).map((item: any) => (
-                <div 
-                  key={item.id}
-                  className="flex-shrink-0 w-36 bg-white rounded-xl overflow-hidden shadow-sm"
-                  onClick={() => {
-                    setShowInventoryDialog(true);
-                  }}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div className="aspect-square bg-gray-100 relative flex items-center justify-center">
-                    {item.imageUrl ? (
-                      <img 
-                        src={item.imageUrl} 
-                        alt={item.name} 
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center">
-                        <ShoppingCart className="h-6 w-6 text-teal-500" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <h3 className="font-medium text-sm mb-1 truncate">{capitalizeWords(item.name)}</h3>
-                    <div className="flex text-xs text-gray-500">
-                      <span>{item.quantity || 1} {item.unit || 'item'}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
 
         {/* Cook with My Ingredients section */}
         <section className="px-5 mb-6">
@@ -453,7 +274,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
               <div className="flex-1">
                 <h3 className="text-white font-semibold text-lg mb-1">Smart Recipe Generator</h3>
                 <p className="text-white/90 text-sm mb-3">
-                  Get recipes made with <span className="font-bold underline">any</span> ingredients in your inventory.
+                  Get recipes made <span className="font-bold underline">exclusively</span> from ingredients in your inventory.
                 </p>
                 <Button 
                   className="bg-white text-teal-600 hover:bg-white/90"
@@ -473,30 +294,13 @@ export default function Home({ onStartNewSession }: HomeProps) {
             <Button 
               variant="link" 
               className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
-              onClick={() => navigate('/past-recipes')}
+              onClick={() => navigate('/recipes')}
             >
               See All
             </Button>
           </div>
           
-          {isPastRecipesLoading ? (
-            // Loading state
-            <div className="grid grid-cols-2 gap-4">
-              {[1, 2].map((i) => (
-                <div key={i} className="bg-white rounded-xl overflow-hidden shadow-sm animate-pulse">
-                  <div className="aspect-square bg-gray-200"></div>
-                  <div className="p-3">
-                    <div className="h-4 bg-gray-200 rounded mb-2"></div>
-                    <div className="flex justify-between">
-                      <div className="h-3 bg-gray-200 rounded w-16"></div>
-                      <div className="h-3 bg-gray-200 rounded w-12"></div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : pastRecipes.length === 0 ? (
-            // Empty state
+          {pastRecipes.length === 0 ? (
             <div className="bg-white rounded-xl p-6 text-center shadow-sm">
               <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
                 <ChefHat className="h-8 w-8 text-gray-400" />
@@ -504,37 +308,18 @@ export default function Home({ onStartNewSession }: HomeProps) {
               <p className="text-gray-500 mb-4">You haven't saved any recipes yet</p>
               <Button 
                 className="bg-teal-500 hover:bg-teal-600"
-                onClick={() => navigate('/auto-recipes')}
+                onClick={() => navigate('/recipes')}
               >
-                Discover Recipes
+                Explore Recipes
               </Button>
             </div>
           ) : (
-            // Recipes grid
             <div className="grid grid-cols-2 gap-4">
               {pastRecipes.map((recipe) => (
                 <div 
                   key={recipe.id} 
                   className="bg-white rounded-xl overflow-hidden shadow-sm"
-                  onClick={() => {
-                    // Get full recipe details from pastRecipesData
-                    const fullRecipe = pastRecipesData.find((r: PastRecipe) => r.id === recipe.id);
-                    if (fullRecipe) {
-                      setSelectedRecipe({
-                        id: fullRecipe.recipeId,
-                        title: fullRecipe.title,
-                        description: fullRecipe.description,
-                        ingredients: fullRecipe.ingredients,
-                        usedInventoryItems: fullRecipe.ingredients,
-                        cookTime: fullRecipe.cookTime,
-                        calories: fullRecipe.calories,
-                        image: fullRecipe.image,
-                        isFavorite: false,
-                        steps: fullRecipe.steps,
-                        youtubeVideoId: fullRecipe.youtubeVideoId || undefined
-                      });
-                    }
-                  }}
+                  onClick={() => navigate('/recipes')}
                   style={{ cursor: 'pointer' }}
                 >
                   <div className="aspect-square bg-gray-200 relative">
@@ -634,17 +419,6 @@ export default function Home({ onStartNewSession }: HomeProps) {
       </Dialog>
 
       <Navigation activePage="home" />
-      
-      {/* Recipe Details Modal */}
-      {selectedRecipe && (
-        <RecipeDetailsModal 
-          recipe={selectedRecipe}
-          open={!!selectedRecipe}
-          onOpenChange={(open) => {
-            if (!open) setSelectedRecipe(null);
-          }}
-        />
-      )}
     </>
   );
 }

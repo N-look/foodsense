@@ -2,15 +2,12 @@ import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, Search, Check, ChefHat, ShoppingBasket, Coffee, UtensilsCrossed, CalendarClock } from 'lucide-react';
+import { ArrowLeft, Search, Check, ChefHat, ShoppingBasket } from 'lucide-react';
 import { useInventory } from '@/hooks/useInventory';
 import { useToast } from '@/hooks/use-toast';
 import Navigation from '@/components/Navigation';
 import { capitalizeWords } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
 
 export default function RecipePrompt() {
   const [, navigate] = useLocation();
@@ -19,9 +16,6 @@ export default function RecipePrompt() {
   const isLoading = inventory.isLoading;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([]);
-  const [showPreferencesDialog, setShowPreferencesDialog] = useState(false);
-  const [mealType, setMealType] = useState<string>("any");
-  const [preferredIngredients, setPreferredIngredients] = useState<string[]>([]);
   const { toast } = useToast();
   
   // Filter inventory items based on search term
@@ -43,57 +37,31 @@ export default function RecipePrompt() {
     });
   };
   
-  // Open preferences dialog instead of navigating directly
+  // Navigate to recipe generation with selected ingredients
   const handleGenerateRecipes = () => {
-    // Set the initially preferred ingredients to match the selected ones
-    setPreferredIngredients([...selectedIngredients]);
-    // Show the preferences dialog
-    setShowPreferencesDialog(true);
-  };
-  
-  // Navigate to recipe generation with selected preferences
-  const navigateToRecipes = () => {
-    // Build query parameters
-    const params = new URLSearchParams();
-    
-    // Add meal type parameter
-    if (mealType && mealType !== "any") {
-      params.append('mealType', mealType);
-    }
-    
-    // Add selected ingredients 
-    if (preferredIngredients.length > 0) {
-      preferredIngredients.forEach(ingredient => {
-        params.append('ingredient', ingredient);
-      });
-      
-      const ingredientText = preferredIngredients.length === 1 
-        ? capitalizeWords(preferredIngredients[0])
-        : `${preferredIngredients.length} ingredients`;
-      
-      toast({
-        title: `Finding ${mealType !== "any" ? capitalizeWords(mealType) + " recipes" : "recipes"} with ${ingredientText}`,
-        description: "Generating personalized recipes based on your preferences",
-        duration: 3000,
-      });
-    } else {
-      // If no ingredients selected
-      toast({
-        title: `Finding ${mealType !== "any" ? capitalizeWords(mealType) + " recipes" : "recipes"}`,
-        description: "Generating recipes based on your inventory",
-        duration: 3000,
-      });
-    }
-    
-    // Close the dialog
-    setShowPreferencesDialog(false);
-    
-    // Navigate to the auto-recipes page with the preferences
-    if (params.toString()) {
-      navigate(`/auto-recipes?${params.toString()}`);
-    } else {
+    if (selectedIngredients.length === 0) {
+      // No ingredients selected, just go to standard recipe page
       navigate('/auto-recipes');
+      return;
     }
+    
+    // Encode multiple ingredients in the URL
+    const queryString = selectedIngredients
+      .map(ingredient => `ingredient=${encodeURIComponent(ingredient)}`)
+      .join('&');
+    
+    // Navigate to the auto-recipes page with the chosen ingredients
+    navigate(`/auto-recipes?${queryString}`);
+    
+    const ingredientText = selectedIngredients.length === 1 
+      ? capitalizeWords(selectedIngredients[0])
+      : `${selectedIngredients.length} ingredients`;
+    
+    toast({
+      title: `Focusing on ${ingredientText}`,
+      description: "Generating recipes that feature your selected ingredients",
+      duration: 3000,
+    });
   };
 
   // Clear all selections
@@ -280,133 +248,6 @@ export default function RecipePrompt() {
       </div>
       
       <Navigation activePage="recipes" />
-      
-      {/* Recipe Preferences Dialog */}
-      <Dialog open={showPreferencesDialog} onOpenChange={setShowPreferencesDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl">
-              <ChefHat className="h-5 w-5 text-teal-500" />
-              Recipe Preferences
-            </DialogTitle>
-            <DialogDescription>
-              Tell us what kind of recipes you're looking for today
-            </DialogDescription>
-          </DialogHeader>
-          
-          {/* Meal Type Selection */}
-          <div className="space-y-5 pt-2">
-            <div>
-              <h3 className="text-sm font-medium mb-3">What meal are you planning to make?</h3>
-              <RadioGroup 
-                value={mealType} 
-                onValueChange={setMealType}
-                className="grid grid-cols-2 gap-3"
-              >
-                <div className="col-span-2">
-                  <div className={`
-                    border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                    ${mealType === "any" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                  `}>
-                    <RadioGroupItem value="any" id="meal-any" className="text-teal-500" />
-                    <Label htmlFor="meal-any" className="cursor-pointer font-medium">
-                      Any meal
-                    </Label>
-                  </div>
-                </div>
-                
-                <div className={`
-                  border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                  ${mealType === "breakfast" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                `}>
-                  <RadioGroupItem value="breakfast" id="meal-breakfast" className="text-teal-500" />
-                  <Label htmlFor="meal-breakfast" className="cursor-pointer font-medium flex items-center gap-2">
-                    <Coffee className="h-4 w-4" />
-                    Breakfast
-                  </Label>
-                </div>
-                
-                <div className={`
-                  border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                  ${mealType === "lunch" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                `}>
-                  <RadioGroupItem value="lunch" id="meal-lunch" className="text-teal-500" />
-                  <Label htmlFor="meal-lunch" className="cursor-pointer font-medium flex items-center gap-2">
-                    <CalendarClock className="h-4 w-4" />
-                    Lunch
-                  </Label>
-                </div>
-                
-                <div className={`
-                  border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                  ${mealType === "dinner" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                `}>
-                  <RadioGroupItem value="dinner" id="meal-dinner" className="text-teal-500" />
-                  <Label htmlFor="meal-dinner" className="cursor-pointer font-medium flex items-center gap-2">
-                    <UtensilsCrossed className="h-4 w-4" />
-                    Dinner
-                  </Label>
-                </div>
-                
-                <div className={`
-                  border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                  ${mealType === "dessert" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                `}>
-                  <RadioGroupItem value="dessert" id="meal-dessert" className="text-teal-500" />
-                  <Label htmlFor="meal-dessert" className="cursor-pointer font-medium">
-                    Dessert
-                  </Label>
-                </div>
-                
-                <div className={`
-                  border rounded-lg p-3 transition-all cursor-pointer flex items-center gap-3
-                  ${mealType === "snack" ? "border-teal-500 bg-teal-50" : "border-gray-200 hover:border-gray-300"}
-                `}>
-                  <RadioGroupItem value="snack" id="meal-snack" className="text-teal-500" />
-                  <Label htmlFor="meal-snack" className="cursor-pointer font-medium">
-                    Snack
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
-            
-            {/* Selected Ingredients */}
-            {preferredIngredients.length > 0 && (
-              <div>
-                <h3 className="text-sm font-medium mb-3">Selected Ingredients</h3>
-                <div className="flex flex-wrap gap-2 mb-2">
-                  {preferredIngredients.map((ingredient, idx) => (
-                    <Badge
-                      key={idx}
-                      variant="outline"
-                      className="px-3 py-1 bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100 cursor-pointer"
-                      onClick={() => setPreferredIngredients(preferredIngredients.filter(i => i !== ingredient))}
-                    >
-                      {capitalizeWords(ingredient)}
-                      <span className="ml-1.5 text-teal-500">×</span>
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowPreferencesDialog(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-teal-500 hover:bg-teal-600"
-              onClick={navigateToRecipes}
-            >
-              Find Recipes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
