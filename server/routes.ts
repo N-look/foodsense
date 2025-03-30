@@ -471,11 +471,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const savedRecipe = await storage.createPastRecipe(validationResult.data);
         
         // Process ingredients to deduct from inventory
-        const deductedIngredients = [];
-        const ingredientsNotFound = [];
+        const deductedIngredients: Array<{name: string; quantityUsed: number; newQuantity: number}> = [];
+        const ingredientsNotFound: string[] = [];
         
         // Get current inventory
         const inventoryItems = await storage.getInventoryItems();
+        
+        // Helper function to find matching inventory item with improved matching
+        const findMatchingInventoryItem = (ingredientText: string) => {
+          // Normalize and clean the ingredient name
+          const normalizedText = ingredientText.toLowerCase().trim();
+          
+          // Remove common cooking modifiers and descriptors
+          const cleanedText = normalizedText
+            .replace(/(fresh|frozen|cold|warm|hot|boiled|dried|dry|raw|cooked|chopped|diced|sliced|minced|grated|whole|peeled|unpeeled|skinless|boneless|organic|large|medium|small|ripe|optional|to taste)/g, '')
+            .trim();
+            
+          // Convert to base form (remove plurality)
+          const baseText = cleanedText
+            .replace(/(?:s|es|ies)$/, '')
+            .trim();
+            
+          // First try exact matches
+          let matches = inventoryItems.filter(item => {
+            const invName = item.name.toLowerCase().trim();
+            return invName === normalizedText || invName === cleanedText || invName === baseText;
+          });
+          
+          // If no exact matches, try partial/fuzzy matches
+          if (matches.length === 0) {
+            matches = inventoryItems.filter(item => {
+              const invName = item.name.toLowerCase().trim();
+              const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+              
+              // Check for contained words
+              return baseText.includes(baseInvName) || 
+                     baseInvName.includes(baseText) ||
+                     // Check for significant word matches
+                     baseText.split(/\s+/).some((word: string) => 
+                       word.length > 2 && baseInvName.includes(word)
+                     ) ||
+                     baseInvName.split(/\s+/).some((word: string) => 
+                       word.length > 2 && baseText.includes(word)
+                     );
+            });
+          }
+          
+          // Debug log
+          console.log(`Matching '${ingredientText}' - Found ${matches.length} matches: ${matches.map(m => m.name).join(', ')}`);
+          
+          return matches.length > 0 ? matches[0] : null;
+        };
         
         // Process each ingredient in the recipe
         for (const ingredientStr of recipeData.ingredients) {
@@ -499,16 +545,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               quantity = parseFloat(quantityStr);
             }
             
-            // Find matching inventory item (ignoring case, looking for substring match)
-            const matchedItems = inventoryItems.filter(invItem => 
-              itemName.toLowerCase().includes(invItem.name.toLowerCase()) || 
-              invItem.name.toLowerCase().includes(itemName.toLowerCase())
-            );
+            // Find matching inventory item
+            const inventoryItem = findMatchingInventoryItem(itemName);
             
-            if (matchedItems.length > 0) {
-              // Use the first matched item
-              const inventoryItem = matchedItems[0];
-              
+            if (inventoryItem) {
               // Get current quantity and convert to number
               const currentQuantity = parseFloat(inventoryItem.quantity || "0");
               
@@ -533,17 +573,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               ingredientsNotFound.push(itemName);
             }
           } else {
-            // If no quantity found, just search for the ingredient name
-            const itemName = ingredientStr.toLowerCase();
-            const matchedItems = inventoryItems.filter(invItem => 
-              itemName.includes(invItem.name.toLowerCase()) || 
-              invItem.name.toLowerCase().includes(itemName)
-            );
+            // If no quantity found, try matching the whole ingredient string
+            const inventoryItem = findMatchingInventoryItem(ingredientStr);
             
-            if (matchedItems.length > 0) {
-              // Use the first matched item
-              const inventoryItem = matchedItems[0];
-              
+            if (inventoryItem) {
               // Get current quantity
               const currentQuantity = parseFloat(inventoryItem.quantity || "0");
               
