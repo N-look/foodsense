@@ -615,19 +615,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/past-recipes", async (req: Request, res: Response) => {
     try {
+      console.log("Received post request to /api/past-recipes with body:", JSON.stringify(req.body).substring(0, 200) + "...");
+      
       // Check if we're receiving the new format with recipe and deductIngredients flag
       if (req.body.recipe && req.body.deductIngredients === true) {
+        console.log("Processing recipe with deductIngredients flag set to true");
+        
         // Extract recipe data
         const recipeData = req.body.recipe;
         const validationResult = insertPastRecipeSchema.safeParse(recipeData);
         
         if (!validationResult.success) {
           const errorMessage = fromZodError(validationResult.error).message;
+          console.error("Validation error:", errorMessage);
           return res.status(400).json({ message: errorMessage });
         }
         
         // Save the recipe first
         const savedRecipe = await storage.createPastRecipe(validationResult.data);
+        console.log("Recipe saved successfully with ID:", savedRecipe.id);
         
         // Process ingredients to deduct from inventory
         const deductedIngredients: Array<{name: string; quantityUsed: number; newQuantity: number}> = [];
@@ -635,6 +641,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Get current inventory
         const inventoryItems = await storage.getInventoryItems();
+        console.log(`Found ${inventoryItems.length} inventory items to match against`);
         
         // Helper function to find matching inventory item with comprehensive matching strategies
         const findMatchingInventoryItem = (ingredientText: string) => {
@@ -813,6 +820,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const newQuantity = Math.max(0, currentQuantity - deductionAmount);
               
               // Update the inventory item
+              console.log(`Updating inventory item ${inventoryItem.id} (${inventoryItem.name}) from ${currentQuantity} to ${newQuantity}`);
               await storage.updateInventoryItem(inventoryItem.id, {
                 quantity: newQuantity.toString()
               });
@@ -839,6 +847,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const newQuantity = Math.max(0, currentQuantity - 1);
               
               // Update the inventory item
+              console.log(`Updating inventory item ${inventoryItem.id} (${inventoryItem.name}) from ${currentQuantity} to ${newQuantity}`);
               await storage.updateInventoryItem(inventoryItem.id, {
                 quantity: newQuantity.toString()
               });
@@ -855,6 +864,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         }
+        
+        // Log the results of inventory deduction
+        console.log(`Deduction complete. Deducted ${deductedIngredients.length} ingredients, couldn't find ${ingredientsNotFound.length} ingredients`);
         
         // Return the saved recipe along with ingredients deduction info
         return res.status(201).json({

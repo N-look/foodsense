@@ -255,6 +255,8 @@ export default function RecipeDetailsModal({
         youtubeVideoId: recipe.youtubeVideoId || null
       };
       
+      console.log("Marking recipe as used and deducting ingredients:", recipe.title);
+      
       // Save to past recipes and deduct ingredients from inventory
       const response = await fetch('/api/past-recipes', {
         method: 'POST',
@@ -285,51 +287,27 @@ export default function RecipeDetailsModal({
       const deductedIngredients: DeductedIngredient[] = inventory.deductedIngredients || [];
       const ingredientsNotFound: string[] = inventory.ingredientsNotFound || [];
       
-      // Create a detailed list of deducted ingredients for the toast message
-      let deductionMessage: React.ReactNode = null;
+      console.log("Recipe saved successfully! Ingredients deducted:", deductedIngredients.length);
+      
+      // Invalidate inventory queries to force a refresh
       if (deductedIngredients.length > 0) {
-        // Construct a nicely formatted deduction summary 
-        deductionMessage = (
-          <div className="space-y-2 mt-1">
-            <p>The following ingredients were deducted from your inventory:</p>
-            <ul className="text-sm max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-50">
-              {deductedIngredients.map((item, index) => (
-                <li key={index} className="flex justify-between py-1">
-                  <span className="font-medium">{capitalizeWords(item.name)}</span>
-                  <span className="text-red-600 font-medium">-{item.quantityUsed}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
+        if (typeof window !== 'undefined') {
+          // Force reload inventory data by refreshing the page
+          // This ensures inventory counts are updated in the UI
+          window.location.href = '/';
+        }
       }
       
-      // Create a detailed warning for ingredients not found
-      let notFoundMessage: React.ReactNode = null;
-      if (ingredientsNotFound.length > 0) {
-        notFoundMessage = (
-          <div className="space-y-2 mt-1">
-            <p>Some ingredients couldn't be found in your inventory:</p>
-            <ul className="text-sm max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-50">
-              {ingredientsNotFound.map((item, index) => (
-                <li key={index} className="py-1 text-amber-700">
-                  {capitalizeWords(item)}
-                </li>
-              ))}
-            </ul>
-            <p className="text-sm text-gray-600">
-              This can happen when ingredient names don't exactly match your inventory items.
-            </p>
-          </div>
-        );
-      }
+      // Optionally show success alert
+      alert(`Recipe "${recipe.title}" has been saved and ingredients have been deducted from your inventory.`);
       
-      // Recipe is marked as used without any notifications
-      // Ingredients are automatically deducted from inventory silently
+      // Close the modal after successful operation
+      setIsOpen(false);
       
     } catch (error) {
-      // Silent error handling - log to console but don't show any UI notification
       console.error("Error marking recipe as used:", error);
+      // Show error to user
+      alert("Something went wrong when trying to save this recipe. Please try again.");
     } finally {
       setIsMarkingAsUsed(false);
     }
