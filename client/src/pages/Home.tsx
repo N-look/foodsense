@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat } from "lucide-react";
 
@@ -30,6 +31,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
   const [filterLocation, setFilterLocation] = useState<string | null>(null);
   const [showInventoryDialog, setShowInventoryDialog] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
   
   // Time of day greeting
   const getGreeting = () => {
@@ -154,7 +156,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
               <ShoppingCart className="h-6 w-6" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Alena Sabyan</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{user?.name || "Welcome"}</h1>
         </header>
 
         {/* Featured section */}
