@@ -348,6 +348,77 @@ export default function Home({ onStartNewSession }: HomeProps) {
             </div>
           </div>
         </section>
+        
+        {/* Inventory Items section */}
+        <section className="px-5 mb-6">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-xl font-semibold text-gray-900">My Inventory</h2>
+            <Button 
+              variant="link" 
+              className="text-teal-500 font-medium text-sm px-0 hover:no-underline"
+              onClick={() => setShowInventoryDialog(true)}
+            >
+              See All
+            </Button>
+          </div>
+          
+          {isLoading ? (
+            // Loading state
+            <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex-shrink-0 w-36 h-32 bg-gray-200 rounded-xl animate-pulse"></div>
+              ))}
+            </div>
+          ) : inventoryItems.length === 0 ? (
+            // Empty state
+            <div className="bg-white rounded-xl p-6 text-center shadow-sm">
+              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
+                <ShoppingCart className="h-8 w-8 text-gray-400" />
+              </div>
+              <p className="text-gray-500 mb-4">Your inventory is empty</p>
+              <Button 
+                className="bg-teal-500 hover:bg-teal-600"
+                onClick={() => navigate('/camera')}
+              >
+                Add Items Now
+              </Button>
+            </div>
+          ) : (
+            // Inventory items horizontal scroll
+            <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1">
+              {inventoryItems.slice(0, 10).map((item: any) => (
+                <div 
+                  key={item.id}
+                  className="flex-shrink-0 w-36 bg-white rounded-xl overflow-hidden shadow-sm"
+                  onClick={() => {
+                    setShowInventoryDialog(true);
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="aspect-square bg-gray-100 relative flex items-center justify-center">
+                    {item.imageUrl ? (
+                      <img 
+                        src={item.imageUrl} 
+                        alt={item.name} 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center">
+                        <ShoppingCart className="h-6 w-6 text-teal-500" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <h3 className="font-medium text-sm mb-1 truncate">{capitalizeWords(item.name)}</h3>
+                    <div className="flex text-xs text-gray-500">
+                      <span>{item.quantity || 1} {item.unit || 'item'}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Cook with My Ingredients section */}
         <section className="px-5 mb-6">
