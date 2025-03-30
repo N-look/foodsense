@@ -175,12 +175,17 @@ export default function Home({ onStartNewSession }: HomeProps) {
             {!isPastRecipesLoading && inventoryItems.length > 0 ? (
               <>
                 <div 
-                  className="flex-shrink-0 w-64 h-36 bg-gradient-to-r from-amber-400 to-amber-500 rounded-xl relative overflow-hidden shadow-sm"
+                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-sm"
                   onClick={() => navigate('/recipe-prompt')}
                   style={{ cursor: 'pointer' }}
                 >
-                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                  <div className="absolute inset-0 bg-gradient-to-tr from-amber-600/70 to-amber-400/70 z-10"></div>
+                  <img 
+                    src="https://images.unsplash.com/photo-1533089860892-a9b9ac6cd6b4?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&q=80" 
+                    alt="Breakfast" 
+                    className="w-full h-full object-cover absolute inset-0"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
                     <h3 className="font-medium text-sm leading-tight mb-2">Breakfast Ideas</h3>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
@@ -197,12 +202,17 @@ export default function Home({ onStartNewSession }: HomeProps) {
                   </div>
                 </div>
                 <div 
-                  className="flex-shrink-0 w-64 h-36 bg-gradient-to-r from-teal-400 to-teal-500 rounded-xl relative overflow-hidden shadow-sm"
+                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-sm"
                   onClick={() => navigate('/recipe-prompt')}
                   style={{ cursor: 'pointer' }}
                 >
-                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] bg-[length:10px_10px]"></div>
-                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                  <div className="absolute inset-0 bg-gradient-to-tr from-teal-600/70 to-teal-400/70 z-10"></div>
+                  <img 
+                    src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&q=80" 
+                    alt="Healthy meal" 
+                    className="w-full h-full object-cover absolute inset-0"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
                     <h3 className="font-medium text-sm leading-tight mb-2">Quick & Healthy Meals</h3>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
@@ -218,10 +228,37 @@ export default function Home({ onStartNewSession }: HomeProps) {
                     </div>
                   </div>
                 </div>
+                <div 
+                  className="flex-shrink-0 w-64 h-36 rounded-xl relative overflow-hidden shadow-sm"
+                  onClick={() => navigate('/recipe-prompt')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-tr from-purple-600/70 to-purple-400/70 z-10"></div>
+                  <img 
+                    src="https://images.unsplash.com/photo-1496412705862-e0088f16f791?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&q=80" 
+                    alt="Desserts" 
+                    className="w-full h-full object-cover absolute inset-0"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 p-3 text-white z-20">
+                    <h3 className="font-medium text-sm leading-tight mb-2">Simple Desserts</h3>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="w-6 h-6 rounded-full bg-white/20 overflow-hidden mr-1.5 flex items-center justify-center">
+                          <ChefHat className="w-4 h-4 text-white" />
+                        </div>
+                        <span className="text-xs">From your pantry</span>
+                      </div>
+                      <div className="flex items-center text-xs">
+                        <Clock className="w-3.5 h-3.5 mr-1" />
+                        <span>25 Min</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </>
             ) : (
               <>
-                {[1, 2].map((i) => (
+                {[1, 2, 3].map((i) => (
                   <div key={i} className="flex-shrink-0 w-64 h-36 bg-gray-200 rounded-xl animate-pulse"></div>
                 ))}
               </>
