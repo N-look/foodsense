@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock, Heart, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock, Heart, RefreshCw, ChefHat, Coffee, Utensils } from 'lucide-react';
 import { useInventory } from '@/hooks/useInventory';
 import { useToast } from '@/hooks/use-toast';
 import Navigation from '@/components/Navigation';
 import RecipeDetailsModal from '@/components/RecipeDetailsModal';
 import { capitalizeWords } from '@/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from '@/components/ui/badge';
 
 interface SuggestedRecipe {
   id: string;
@@ -43,6 +45,21 @@ export default function AutoRecipes() {
   const { toast } = useToast();
   
   const [mealType, setMealType] = useState<string | null>(null);
+  const [showMealTypeDialog, setShowMealTypeDialog] = useState(false);
+  
+  // Function to handle meal type selection
+  const handleMealTypeSelect = (type: string) => {
+    setMealType(type);
+    setShowMealTypeDialog(false);
+    
+    // Show confirmation toast
+    toast({
+      title: `${capitalizeWords(type)} recipes selected`,
+      description: `Generating recipes ideal for ${type}`,
+    });
+    
+    // After setting meal type, recipes will be generated via useEffect
+  };
   
   // Extract chosen ingredient(s) and meal type from URL if available
   useEffect(() => {
@@ -163,6 +180,13 @@ export default function AutoRecipes() {
       )
     );
   };
+  
+  // Check if we need to show the meal type dialog when component mounts
+  useEffect(() => {
+    if (!isLoading && !mealType && inventoryItems.length > 0) {
+      setShowMealTypeDialog(true);
+    }
+  }, [isLoading, inventoryItems.length]);
 
   return (
     <>
@@ -709,6 +733,67 @@ export default function AutoRecipes() {
           }}
         />
       )}
+      
+      {/* Meal Type Selection Dialog */}
+      <Dialog open={showMealTypeDialog} onOpenChange={setShowMealTypeDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>What meal are you planning?</DialogTitle>
+            <DialogDescription>
+              Select a meal type to get recipes that best match your needs.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="grid grid-cols-1 gap-4 py-4">
+            <div
+              className="flex items-center p-4 rounded-lg border border-gray-200 cursor-pointer hover:bg-teal-50 hover:border-teal-200 transition-colors"
+              onClick={() => handleMealTypeSelect('breakfast')}
+            >
+              <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center mr-4">
+                <Coffee className="h-6 w-6 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="font-medium text-lg">Breakfast</h3>
+                <p className="text-gray-500 text-sm">Morning meals to start your day</p>
+              </div>
+            </div>
+            
+            <div
+              className="flex items-center p-4 rounded-lg border border-gray-200 cursor-pointer hover:bg-teal-50 hover:border-teal-200 transition-colors"
+              onClick={() => handleMealTypeSelect('lunch')}
+            >
+              <div className="w-12 h-12 bg-teal-100 rounded-full flex items-center justify-center mr-4">
+                <Utensils className="h-6 w-6 text-teal-600" />
+              </div>
+              <div>
+                <h3 className="font-medium text-lg">Lunch</h3>
+                <p className="text-gray-500 text-sm">Midday meals to keep you energized</p>
+              </div>
+            </div>
+            
+            <div
+              className="flex items-center p-4 rounded-lg border border-gray-200 cursor-pointer hover:bg-teal-50 hover:border-teal-200 transition-colors"
+              onClick={() => handleMealTypeSelect('dinner')}
+            >
+              <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mr-4">
+                <ChefHat className="h-6 w-6 text-purple-600" />
+              </div>
+              <div>
+                <h3 className="font-medium text-lg">Dinner</h3>
+                <p className="text-gray-500 text-sm">Evening meals to enjoy with loved ones</p>
+              </div>
+            </div>
+            
+            <Button 
+              variant="outline" 
+              onClick={() => setShowMealTypeDialog(false)}
+              className="mt-2"
+            >
+              Skip for now
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

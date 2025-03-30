@@ -472,9 +472,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Reduce quantity by 1 or set to 0 if it would go negative
           const newQuantity = Math.max(0, currentQuantity - 1);
           
-          // Update the inventory item
+          // Update the inventory item - only pass the quantity to avoid expiryDate type issues
           const updated = await storage.updateInventoryItem(matchingItem.id, {
-            ...matchingItem,
             quantity: newQuantity.toString()
           });
           
