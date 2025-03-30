@@ -476,7 +476,7 @@ export default function RecipeDetailsModal({
           </div>
           
           {/* Video Tutorial */}
-          {recipe.youtubeVideoId && (
+          {recipe.youtubeVideoId ? (
             <div className="mb-6">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="text-lg font-semibold">Video Tutorial</h3>
@@ -490,7 +490,7 @@ export default function RecipeDetailsModal({
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
-              <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden">
+              <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden shadow-sm">
                 <iframe
                   src={`https://www.youtube.com/embed/${recipe.youtubeVideoId}`}
                   title={`${recipe.title} Video Tutorial`}
@@ -498,6 +498,16 @@ export default function RecipeDetailsModal({
                   allowFullScreen
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 ></iframe>
+              </div>
+            </div>
+          ) : (
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="text-lg font-semibold">Video Tutorial</h3>
+              </div>
+              <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 text-center">
+                <div className="text-gray-500 mb-1">No video tutorial found for this recipe</div>
+                <div className="text-sm text-gray-400">Follow the step-by-step instructions below instead</div>
               </div>
             </div>
           )}
