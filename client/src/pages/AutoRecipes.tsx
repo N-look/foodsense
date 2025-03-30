@@ -42,11 +42,15 @@ export default function AutoRecipes() {
   
   const { toast } = useToast();
   
-  // Extract chosen ingredient(s) from URL if available
+  const [mealType, setMealType] = useState<string | null>(null);
+  
+  // Extract chosen ingredient(s) and meal type from URL if available
   useEffect(() => {
     const params = new URLSearchParams(location.split('?')[1]);
     const ingredients = params.getAll('ingredient');
+    const mealTypeParam = params.get('mealType');
     
+    // Process ingredients
     if (ingredients && ingredients.length > 0) {
       // If we have multiple ingredients, join them with commas
       if (ingredients.length > 1) {
@@ -58,14 +62,21 @@ export default function AutoRecipes() {
     } else {
       setFocusIngredient(null);
     }
+    
+    // Process meal type
+    if (mealTypeParam) {
+      setMealType(mealTypeParam);
+    } else {
+      setMealType(null);
+    }
   }, [location]);
 
-  // Generate recipes when the page loads, inventory changes, or focus ingredient changes
+  // Generate recipes when the page loads, inventory changes, focus ingredient changes, or meal type changes
   useEffect(() => {
     if (!isLoading && inventoryItems.length > 0) {
       generateRecipes();
     }
-  }, [isLoading, focusIngredient]);
+  }, [isLoading, focusIngredient, mealType]);
 
   // Generate recipe suggestions using ONLY inventory items
   const generateRecipes = async () => {
@@ -84,10 +95,18 @@ export default function AutoRecipes() {
       // Extract all ingredient names from inventory items
       const ingredients = inventoryItems.map((item: any) => item.name.toLowerCase());
       
-      // Create toast message based on focus ingredient
-      const toastMessage = focusIngredient 
-        ? `Finding recipes featuring ${capitalizeWords(focusIngredient)}`
-        : "Generating recipes using ONLY ingredients from your inventory";
+      // Create toast message based on focus ingredient and meal type
+      let toastMessage = "";
+      
+      if (focusIngredient && mealType) {
+        toastMessage = `Finding ${mealType} recipes featuring ${capitalizeWords(focusIngredient)}`;
+      } else if (mealType) {
+        toastMessage = `Finding ${mealType} recipes using your inventory`;
+      } else if (focusIngredient) {
+        toastMessage = `Finding recipes featuring ${capitalizeWords(focusIngredient)}`;
+      } else {
+        toastMessage = "Generating recipes using ONLY ingredients from your inventory";
+      }
         
       toast({
         title: "Finding recipes",
@@ -104,6 +123,7 @@ export default function AutoRecipes() {
         body: JSON.stringify({ 
           ingredients,
           focusIngredient,
+          mealType,
           filters: {
             simplicity,
             budget,
@@ -159,9 +179,17 @@ export default function AutoRecipes() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
             <h1 className="text-xl font-bold">
-              {focusIngredient 
-                ? `Recipes with ${capitalizeWords(focusIngredient)}` 
-                : "Cook With My Ingredients"}
+              {(() => {
+                if (focusIngredient && mealType) {
+                  return `${capitalizeWords(mealType)} with ${capitalizeWords(focusIngredient)}`;
+                } else if (mealType) {
+                  return `${capitalizeWords(mealType)} Recipes`;
+                } else if (focusIngredient) {
+                  return `Recipes with ${capitalizeWords(focusIngredient)}`;
+                } else {
+                  return "Cook With My Ingredients";
+                }
+              })()}
             </h1>
             <div className="ml-auto">
               <Button
@@ -376,6 +404,22 @@ export default function AutoRecipes() {
                   </div>
                 )}
 
+                {/* Display meal type if selected */}
+                {mealType && (
+                  <div className="mt-2">
+                    <div className="flex items-center mb-1">
+                      <span className="text-xs font-medium text-gray-700">Meal Type:</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span 
+                        className="text-xs px-2.5 py-1.5 rounded-full whitespace-nowrap bg-amber-500 text-white font-medium"
+                      >
+                        {capitalizeWords(mealType)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Display focused ingredients if any */}
                 {focusIngredient && (
                   <div className="mt-2">
@@ -408,7 +452,19 @@ export default function AutoRecipes() {
               <div className="flex flex-col items-center">
                 <RefreshCw className="h-10 w-10 text-teal-500 animate-spin mb-4" />
                 <h2 className="text-lg font-medium mb-2">Cooking up ideas...</h2>
-                <p className="text-gray-500">Finding recipes using <span className="font-medium">only</span> your available ingredients</p>
+                <p className="text-gray-500">
+                  {(() => {
+                    if (mealType && focusIngredient) {
+                      return `Finding ${mealType} recipes featuring ${capitalizeWords(focusIngredient)}`;
+                    } else if (mealType) {
+                      return `Finding ${mealType} recipes from your ingredients`;
+                    } else if (focusIngredient) {
+                      return `Finding recipes featuring ${capitalizeWords(focusIngredient)}`;
+                    } else {
+                      return 'Finding recipes using only your available ingredients';
+                    }
+                  })()}
+                </p>
               </div>
             </div>
           </section>
@@ -442,42 +498,79 @@ export default function AutoRecipes() {
               </div>
               <div>
                 <h3 className="text-sm font-medium text-teal-800">
-                  {focusIngredient 
-                    ? (() => {
-                        const ingredients = focusIngredient.split(',');
-                        if (ingredients.length > 1) {
-                          return `Featuring Selected Ingredients`;
-                        } else {
-                          return `Featuring ${capitalizeWords(focusIngredient)}`;
-                        }
-                      })()
-                    : "Inventory-Only Recipes"}
+                  {(() => {
+                    // Build title based on meal type and focus ingredient
+                    let title = "";
+                    
+                    if (mealType && focusIngredient) {
+                      // Both meal type and ingredient(s) specified
+                      const ingredients = focusIngredient.split(',');
+                      const mealTypeCapitalized = capitalizeWords(mealType);
+                      
+                      if (ingredients.length > 1) {
+                        title = `${mealTypeCapitalized} with Selected Ingredients`;
+                      } else {
+                        title = `${mealTypeCapitalized} with ${capitalizeWords(focusIngredient)}`;
+                      }
+                    } else if (mealType) {
+                      // Only meal type specified
+                      title = `${capitalizeWords(mealType)} Recipes`;
+                    } else if (focusIngredient) {
+                      // Only ingredient(s) specified
+                      const ingredients = focusIngredient.split(',');
+                      if (ingredients.length > 1) {
+                        title = `Featuring Selected Ingredients`;
+                      } else {
+                        title = `Featuring ${capitalizeWords(focusIngredient)}`;
+                      }
+                    } else {
+                      // Neither specified
+                      title = "Inventory-Only Recipes";
+                    }
+                    
+                    return title;
+                  })()}
                 </h3>
                 <p className="text-xs text-teal-700">
-                  {focusIngredient 
-                    ? (() => {
-                        const ingredients = focusIngredient.split(',');
-                        if (ingredients.length > 1) {
-                          // Format multiple ingredients nicely
-                          const formattedIngredients = ingredients.map(ing => 
-                            capitalizeWords(ing.trim())
-                          );
-                          
-                          // Join all but the last ingredient with commas
-                          const firstPart = formattedIngredients.slice(0, -1).join(', ');
-                          // Add the last ingredient with "and"
-                          const lastPart = formattedIngredients[formattedIngredients.length - 1];
-                          
-                          const ingredientsList = formattedIngredients.length > 2 
-                            ? `${firstPart}, and ${lastPart}`
-                            : `${firstPart} and ${lastPart}`;
-                            
-                          return `These recipes feature ${ingredientsList} and use exclusively ingredients from your inventory.`;
-                        } else {
-                          return `These recipes feature ${capitalizeWords(focusIngredient)} and use exclusively ingredients from your inventory.`;
-                        }
-                      })()
-                    : "These recipes use exclusively ingredients from your inventory, respecting available quantities."}
+                  {(() => {
+                    let description = "";
+                    
+                    // Format ingredients list if we have focus ingredients
+                    let ingredientsList = "";
+                    if (focusIngredient) {
+                      const ingredients = focusIngredient.split(',');
+                      if (ingredients.length > 1) {
+                        // Format multiple ingredients nicely
+                        const formattedIngredients = ingredients.map(ing => 
+                          capitalizeWords(ing.trim())
+                        );
+                        
+                        // Join all but the last ingredient with commas
+                        const firstPart = formattedIngredients.slice(0, -1).join(', ');
+                        // Add the last ingredient with "and"
+                        const lastPart = formattedIngredients[formattedIngredients.length - 1];
+                        
+                        ingredientsList = formattedIngredients.length > 2 
+                          ? `${firstPart}, and ${lastPart}`
+                          : `${firstPart} and ${lastPart}`;
+                      } else {
+                        ingredientsList = capitalizeWords(focusIngredient);
+                      }
+                    }
+                    
+                    // Create description based on meal type and focus ingredient
+                    if (mealType && focusIngredient) {
+                      description = `${capitalizeWords(mealType)} recipes featuring ${ingredientsList} using exclusively ingredients from your inventory.`;
+                    } else if (mealType) {
+                      description = `${capitalizeWords(mealType)} recipes using exclusively ingredients from your inventory.`;
+                    } else if (focusIngredient) {
+                      description = `These recipes feature ${ingredientsList} and use exclusively ingredients from your inventory.`;
+                    } else {
+                      description = "These recipes use exclusively ingredients from your inventory, respecting available quantities.";
+                    }
+                    
+                    return description;
+                  })()}
                 </p>
               </div>
             </div>
@@ -590,6 +683,8 @@ export default function AutoRecipes() {
             isFavorite: selectedRecipe.isFavorite,
             // Use YouTube video ID from API response or fallback to undefined
             youtubeVideoId: selectedRecipe.youtubeVideoId,
+            // Add meal type if available
+            mealType: mealType || undefined,
             // Adding additional fields that RecipeDetailsModal expects
             nutrition: {
               protein: 25,
@@ -607,6 +702,7 @@ export default function AutoRecipes() {
             ]
           }}
           focusIngredient={focusIngredient}
+          mealType={mealType}
           open={true}
           onOpenChange={(open) => {
             if (!open) setSelectedRecipe(null);

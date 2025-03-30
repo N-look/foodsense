@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Play, Bookmark, ChefHat, ArrowRight } from 'lucide-react';
 import Navigation from '@/components/Navigation';
+import { capitalizeWords } from "@/lib/utils";
 
 interface CookingInstructionsProps {
   location?: {
@@ -13,6 +15,7 @@ interface CookingInstructionsProps {
       description: string;
       youtubeVideoId?: string;
       steps?: string[];
+      mealType?: string;
     }
   }
 }
@@ -29,6 +32,7 @@ export default function CookingInstructions() {
   const recipeImage = urlParams.get('image') || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c";
   const recipeDescription = urlParams.get('description') || "A delicious recipe made with your available ingredients.";
   const youtubeVideoId = urlParams.get('videoId') || "";
+  const mealType = urlParams.get('mealType');
   
   // Decode steps from URL or use default steps
   let steps: string[] = [];
@@ -74,6 +78,13 @@ export default function CookingInstructions() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex items-end">
             <div className="p-6 text-white">
+              {mealType && (
+                <div className="mb-2">
+                  <Badge className="bg-amber-500 hover:bg-amber-500 text-white border-none">
+                    {capitalizeWords(mealType)}
+                  </Badge>
+                </div>
+              )}
               <h2 className="text-2xl font-bold mb-1">
                 {recipeTitle}
               </h2>

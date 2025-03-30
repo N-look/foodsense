@@ -16,6 +16,7 @@ export default function RecipePrompt() {
   const isLoading = inventory.isLoading;
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([]);
+  const [mealType, setMealType] = useState<string | null>(null);
   const { toast } = useToast();
   
   // Filter inventory items based on search term
@@ -39,27 +40,57 @@ export default function RecipePrompt() {
   
   // Navigate to recipe generation with selected ingredients
   const handleGenerateRecipes = () => {
-    if (selectedIngredients.length === 0) {
-      // No ingredients selected, just go to standard recipe page
+    if (selectedIngredients.length === 0 && !mealType) {
+      // No ingredients or meal type selected, just go to standard recipe page
       navigate('/auto-recipes');
       return;
     }
     
-    // Encode multiple ingredients in the URL
-    const queryString = selectedIngredients
-      .map(ingredient => `ingredient=${encodeURIComponent(ingredient)}`)
-      .join('&');
+    // Create query string parameters
+    const params = new URLSearchParams();
     
-    // Navigate to the auto-recipes page with the chosen ingredients
-    navigate(`/auto-recipes?${queryString}`);
+    // Add selected ingredients
+    selectedIngredients.forEach(ingredient => {
+      params.append('ingredient', ingredient);
+    });
     
-    const ingredientText = selectedIngredients.length === 1 
-      ? capitalizeWords(selectedIngredients[0])
-      : `${selectedIngredients.length} ingredients`;
+    // Add meal type if selected
+    if (mealType) {
+      params.append('mealType', mealType);
+    }
+    
+    // Navigate to the auto-recipes page with the parameters
+    navigate(`/auto-recipes?${params.toString()}`);
+    
+    // Create toast message
+    let toastTitle;
+    let toastDesc;
+    
+    if (selectedIngredients.length > 0 && mealType) {
+      // Both ingredient(s) and meal type
+      const ingredientText = selectedIngredients.length === 1 
+        ? capitalizeWords(selectedIngredients[0])
+        : `${selectedIngredients.length} ingredients`;
+      
+      toastTitle = `Creating ${capitalizeWords(mealType)} Recipes`;
+      toastDesc = `Focusing on ${ingredientText}`;
+    } else if (selectedIngredients.length > 0) {
+      // Only ingredient(s) selected
+      const ingredientText = selectedIngredients.length === 1 
+        ? capitalizeWords(selectedIngredients[0])
+        : `${selectedIngredients.length} ingredients`;
+      
+      toastTitle = `Focusing on ${ingredientText}`;
+      toastDesc = "Generating recipes that feature your selected ingredients";
+    } else if (mealType) {
+      // Only meal type selected
+      toastTitle = `Creating ${capitalizeWords(mealType)} Recipes`;
+      toastDesc = "Using ingredients from your inventory";
+    }
     
     toast({
-      title: `Focusing on ${ingredientText}`,
-      description: "Generating recipes that feature your selected ingredients",
+      title: toastTitle,
+      description: toastDesc,
       duration: 3000,
     });
   };
@@ -102,6 +133,27 @@ export default function RecipePrompt() {
           </div>
         </header>
         
+        {/* Meal Type Selection */}
+        <div className="px-5 mb-4">
+          <h2 className="text-sm font-medium text-gray-700 mb-2">What meal are you planning?</h2>
+          <div className="flex gap-2">
+            {['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'].map((type) => (
+              <Badge
+                key={type}
+                variant={mealType === type.toLowerCase() ? "default" : "outline"}
+                className={`px-3 py-1.5 cursor-pointer ${
+                  mealType === type.toLowerCase() 
+                    ? 'bg-teal-500 hover:bg-teal-600' 
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+                }`}
+                onClick={() => setMealType(type.toLowerCase())}
+              >
+                {type}
+              </Badge>
+            ))}
+          </div>
+        </div>
+
         {/* Selected ingredients badges */}
         {selectedIngredients.length > 0 && (
           <div className="px-5 mb-4 sticky top-[105px] z-10 bg-gradient-to-b from-teal-50 to-teal-50/90 pt-2 pb-3">
@@ -240,9 +292,17 @@ export default function RecipePrompt() {
             onClick={handleGenerateRecipes}
           >
             <ChefHat className="h-5 w-5" />
-            {selectedIngredients.length > 0 
-              ? `Create Recipes with ${selectedIngredients.length} Selected Ingredients` 
-              : "Create Recipes with Any Ingredients"}
+            {(() => {
+              if (selectedIngredients.length > 0 && mealType) {
+                return `Create ${capitalizeWords(mealType)} with ${selectedIngredients.length} Ingredients`;
+              } else if (mealType) {
+                return `Create ${capitalizeWords(mealType)} Recipes`;
+              } else if (selectedIngredients.length > 0) {
+                return `Create Recipes with ${selectedIngredients.length} Ingredients`;
+              } else {
+                return "Create Recipes with Any Ingredients";
+              }
+            })()}
           </Button>
         </div>
       </div>

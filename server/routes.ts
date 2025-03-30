@@ -264,7 +264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Recipe suggestion endpoint using Claude
   app.post("/api/recipe-suggestions", async (req: Request, res: Response) => {
     try {
-      const { ingredients, focusIngredient, filters = {} } = req.body;
+      const { ingredients, focusIngredient, mealType, filters = {} } = req.body;
       
       // Extract filter options
       const { 
@@ -321,11 +321,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         promptText += `\n\nPlease suggest 3 recipes I could make using ONLY these ingredients and respecting the quantities I have available.`;
       }
       
+      // Meal type will be added in the preferences section
+      
       // Add filter criteria to the prompt
       if (simplicity !== null || budget !== null || maxCalories !== null || 
-          maxSugar !== null || minProtein !== null || maxCarbs !== null) {
+          maxSugar !== null || minProtein !== null || maxCarbs !== null || mealType) {
         
         promptText += "\n\nPlease follow these additional recipe preferences:";
+        
+        if (mealType) {
+          promptText += `\n- Meal Type: ${mealType.charAt(0).toUpperCase() + mealType.slice(1).toLowerCase()} recipes only`;
+        }
         
         if (simplicity !== null) {
           const complexityLevel = simplicity <= 3 ? "very simple" : 

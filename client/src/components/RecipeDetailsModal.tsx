@@ -40,8 +40,11 @@ interface RecipeDetailsModalProps {
     steps?: string[];
     // YouTube video ID
     youtubeVideoId?: string;
+    // Meal type information
+    mealType?: string;
   };
   focusIngredient?: string | null;
+  mealType?: string | null;
   // Control for external open/close (optional)
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -50,6 +53,7 @@ interface RecipeDetailsModalProps {
 export default function RecipeDetailsModal({ 
   recipe, 
   focusIngredient,
+  mealType,
   open,
   onOpenChange
 }: RecipeDetailsModalProps) {
@@ -108,6 +112,14 @@ export default function RecipeDetailsModal({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex items-end">
               <div className="p-6 text-white">
+                <div className="flex items-center gap-2 mb-1">
+                  {/* Meal type badge */}
+                  {(recipe.mealType || mealType) && (
+                    <Badge className="bg-amber-500 hover:bg-amber-500 text-white border-none">
+                      {capitalizeWords(recipe.mealType || mealType || '')}
+                    </Badge>
+                  )}
+                </div>
                 <DialogTitle className="text-2xl font-bold mb-1">
                   {recipe.title}
                 </DialogTitle>
@@ -272,6 +284,11 @@ export default function RecipeDetailsModal({
                 // Add recipe steps if available
                 if (recipe.steps && recipe.steps.length > 0) {
                   params.append('steps', encodeURIComponent(JSON.stringify(recipe.steps)));
+                }
+                
+                // Add meal type if available (from recipe or from props)
+                if (recipe.mealType || mealType) {
+                  params.append('mealType', recipe.mealType || mealType || '');
                 }
                 
                 // Navigate to the cooking instructions page
