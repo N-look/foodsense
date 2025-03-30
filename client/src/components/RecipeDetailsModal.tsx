@@ -65,27 +65,88 @@ export default function RecipeDetailsModal({
   
   // Generate unique nutrition info based on recipe properties
   const generateUniqueNutrition = () => {
-    // Use the recipe ID and title to generate unique but consistent values
-    const seed = recipe.id.charCodeAt(0) + recipe.title.length;
+    // Create a stronger hash from multiple recipe properties
+    let hashString = "";
     
-    // Calculate unique multipliers for each recipe based on seed
-    const proteinMultiplier = 0.15 + (seed % 11) / 100; // 0.15-0.25
-    const fatMultiplier = 0.25 + (seed % 13) / 100;     // 0.25-0.37
-    const carbMultiplier = 0.4 + (seed % 15) / 100;     // 0.4-0.54
-    const fiberMultiplier = 0.03 + (seed % 7) / 100;    // 0.03-0.09
-    const sugarMultiplier = 0.08 + (seed % 9) / 100;    // 0.08-0.16
-    const sodiumFactor = 0.4 + (seed % 17) / 100;       // 0.4-0.56
+    // Include full recipe ID (not just first character)
+    hashString += recipe.id;
     
-    // Calculate nutrient content based on calories and ingredient count
+    // Include title
+    hashString += recipe.title;
+    
+    // Include description
+    hashString += recipe.description;
+    
+    // Include ingredients
+    recipe.ingredients.forEach((ingredient, index) => {
+      hashString += ingredient + index;
+    });
+    
+    // Generate a more unique seed value
+    let seed = 0;
+    for (let i = 0; i < hashString.length; i++) {
+      seed = ((seed << 5) - seed) + hashString.charCodeAt(i);
+      seed = seed & seed; // Convert to 32bit integer
+    }
+    
+    // Make seed positive
+    seed = Math.abs(seed);
+    
+    // Ingredient characteristics affect nutrition profile
+    const hasEggs = recipe.ingredients.some(ing => 
+      ing.toLowerCase().includes('egg'));
+    const hasMeat = recipe.ingredients.some(ing => 
+      ['beef', 'chicken', 'pork', 'meat', 'turkey', 'lamb', 'steak', 'bacon'].some(meat => 
+        ing.toLowerCase().includes(meat)));
+    const hasDairy = recipe.ingredients.some(ing => 
+      ['milk', 'cheese', 'cream', 'yogurt', 'butter'].some(dairy => 
+        ing.toLowerCase().includes(dairy)));
+    const hasVegetables = recipe.ingredients.some(ing => 
+      ['vegetable', 'spinach', 'broccoli', 'carrot', 'tomato', 'lettuce', 'kale'].some(veg => 
+        ing.toLowerCase().includes(veg)));
+    const hasFruit = recipe.ingredients.some(ing => 
+      ['fruit', 'apple', 'orange', 'banana', 'berry', 'strawberry'].some(fruit => 
+        ing.toLowerCase().includes(fruit)));
+    
+    // Base multipliers affected by recipe type
+    let baseProteinMultiplier = 0.15;
+    let baseFatMultiplier = 0.25;
+    let baseCarbMultiplier = 0.4;
+    let baseFiberMultiplier = 0.03;
+    let baseSugarMultiplier = 0.08;
+    
+    // Adjust multipliers based on ingredients
+    if (hasMeat || hasEggs) baseProteinMultiplier += 0.1;
+    if (hasDairy || hasMeat) baseFatMultiplier += 0.08;
+    if (hasVegetables) {
+      baseFiberMultiplier += 0.04;
+      baseCarbMultiplier += 0.05;
+    }
+    if (hasFruit) {
+      baseSugarMultiplier += 0.06;
+      baseFiberMultiplier += 0.02;
+    }
+    
+    // Use seed to create variations within reasonable ranges
+    const proteinMultiplier = baseProteinMultiplier + ((seed % 100) / 1000); 
+    const fatMultiplier = baseFatMultiplier + ((seed % 91) / 1000);
+    const carbMultiplier = baseCarbMultiplier + ((seed % 83) / 1000);
+    const fiberMultiplier = baseFiberMultiplier + ((seed % 77) / 1000);
+    const sugarMultiplier = baseSugarMultiplier + ((seed % 71) / 1000);
+    const sodiumFactor = 0.4 + ((seed % 67) / 1000);
+    
+    // Calculate nutrient content based on recipe specifics
     const ingredientFactor = recipe.ingredients.length / 10;
+    const calorieIntensity = recipe.calories / 500; // Normalize by typical meal size
     
+    // Calculate final values with more variation
     return {
-      protein: Math.round(recipe.calories * proteinMultiplier / 4 * (1 + ingredientFactor * 0.1)),
-      fat: Math.round(recipe.calories * fatMultiplier / 9 * (1 + ingredientFactor * 0.05)),
-      carbs: Math.round(recipe.calories * carbMultiplier / 4 * (1 + ingredientFactor * 0.05)),
-      fiber: Math.round(recipe.calories * fiberMultiplier / 2 * (1 + ingredientFactor * 0.2)),
-      sugar: Math.round(recipe.calories * sugarMultiplier / 4 * (1 + ingredientFactor * 0.1)),
-      sodium: Math.round(recipe.calories * sodiumFactor * (1 + ingredientFactor * 0.1))
+      protein: Math.max(5, Math.round(recipe.calories * proteinMultiplier / 4 * (1 + ingredientFactor * 0.2 * calorieIntensity))),
+      fat: Math.max(3, Math.round(recipe.calories * fatMultiplier / 9 * (1 + ingredientFactor * 0.1 * calorieIntensity))),
+      carbs: Math.max(10, Math.round(recipe.calories * carbMultiplier / 4 * (1 + ingredientFactor * 0.1 * calorieIntensity))),
+      fiber: Math.max(1, Math.round(recipe.calories * fiberMultiplier / 2 * (1 + ingredientFactor * 0.3 * calorieIntensity))),
+      sugar: Math.max(2, Math.round(recipe.calories * sugarMultiplier / 4 * (1 + ingredientFactor * 0.2 * calorieIntensity))),
+      sodium: Math.max(150, Math.round(recipe.calories * sodiumFactor * (1 + ingredientFactor * 0.2 * calorieIntensity)))
     };
   };
   
