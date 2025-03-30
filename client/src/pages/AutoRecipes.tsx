@@ -30,6 +30,7 @@ export default function AutoRecipes() {
   const [suggestedRecipes, setSuggestedRecipes] = useState<SuggestedRecipe[]>([]);
   const [focusIngredient, setFocusIngredient] = useState<string | null>(null);
   const [selectedRecipe, setSelectedRecipe] = useState<SuggestedRecipe | null>(null);
+  const [mealType, setMealType] = useState<string | null>(null);
   
   // Recipe filter states
   const [simplicity, setSimplicity] = useState<number | null>(null);
@@ -42,11 +43,12 @@ export default function AutoRecipes() {
   
   const { toast } = useToast();
   
-  // Extract chosen ingredient(s) from URL if available
+  // Extract chosen ingredient(s) and meal type from URL if available
   useEffect(() => {
     const params = new URLSearchParams(location.split('?')[1]);
-    const ingredients = params.getAll('ingredient');
     
+    // Extract ingredients
+    const ingredients = params.getAll('ingredient');
     if (ingredients && ingredients.length > 0) {
       // If we have multiple ingredients, join them with commas
       if (ingredients.length > 1) {
@@ -57,6 +59,14 @@ export default function AutoRecipes() {
       }
     } else {
       setFocusIngredient(null);
+    }
+    
+    // Extract meal type
+    const mealTypeParam = params.get('mealType');
+    if (mealTypeParam) {
+      setMealType(mealTypeParam);
+    } else {
+      setMealType(null);
     }
   }, [location]);
 
@@ -104,6 +114,7 @@ export default function AutoRecipes() {
         body: JSON.stringify({ 
           ingredients,
           focusIngredient,
+          mealType,
           filters: {
             simplicity,
             budget,
@@ -159,9 +170,11 @@ export default function AutoRecipes() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
             <h1 className="text-xl font-bold">
-              {focusIngredient 
-                ? `Recipes with ${capitalizeWords(focusIngredient)}` 
-                : "Cook With My Ingredients"}
+              {mealType && mealType !== "any" 
+                ? `${capitalizeWords(mealType)} Recipes${focusIngredient ? ` with ${capitalizeWords(focusIngredient)}` : ''}`
+                : focusIngredient 
+                  ? `Recipes with ${capitalizeWords(focusIngredient)}` 
+                  : "Cook With My Ingredients"}
             </h1>
             <div className="ml-auto">
               <Button

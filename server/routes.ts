@@ -276,7 +276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Recipe suggestion endpoint using Claude
   app.post("/api/recipe-suggestions", async (req: Request, res: Response) => {
     try {
-      const { ingredients, focusIngredient, filters = {} } = req.body;
+      const { ingredients, focusIngredient, mealType, filters = {} } = req.body;
       
       // Extract filter options
       const { 
@@ -333,9 +333,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         promptText += `\n\nPlease suggest 3 recipes I could make using ONLY these ingredients and respecting the quantities I have available.`;
       }
       
+      // Add meal type to the prompt if specified
+      if (mealType && mealType !== "any") {
+        promptText += `\n\nPlease focus specifically on ${mealType} recipes.`;
+      }
+      
       // Add filter criteria to the prompt
       if (simplicity !== null || budget !== null || maxCalories !== null || 
-          maxSugar !== null || minProtein !== null || maxCarbs !== null) {
+          maxSugar !== null || minProtein !== null || maxCarbs !== null || 
+          (mealType && mealType !== "any")) {
         
         promptText += "\n\nPlease follow these additional recipe preferences:";
         
@@ -367,6 +373,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         if (maxCarbs !== null) {
           promptText += `\n- Carbs: Maximum ${maxCarbs}g of carbohydrates per serving`;
+        }
+        
+        if (mealType && mealType !== "any") {
+          promptText += `\n- Meal Type: ${mealType.charAt(0).toUpperCase() + mealType.slice(1)} recipes only`;
         }
       }
 
