@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import InventoryItem from "@/components/InventoryItem";
 import Navigation from "@/components/Navigation";
@@ -13,12 +14,28 @@ import { useInventory } from "@/hooks/useInventory";
 interface Recipe {
   id: number;
   title: string;
-  chef: string;
-  chefImage: string;
-  duration: string;
+  chef?: string;
+  chefImage?: string;
+  duration?: string;
   image?: string;
   calories?: number;
   cookTime?: string;
+  description?: string;
+  recipeId?: string;
+}
+
+interface PastRecipe {
+  id: number;
+  recipeId: string;
+  title: string;
+  description: string;
+  image: string;
+  cookTime: string;
+  calories: number;
+  ingredients: string[];
+  steps: string[];
+  youtubeVideoId: string | null;
+  addedDate: string;
 }
 
 interface HomeProps {
@@ -57,8 +74,28 @@ export default function Home({ onStartNewSession }: HomeProps) {
     }
   ];
 
-  // Sample past recipes (empty initially)
-  const pastRecipes: Recipe[] = [];
+  // Fetch past recipes from API
+  const { data: pastRecipesData, isLoading: isPastRecipesLoading } = useQuery({
+    queryKey: ['/api/past-recipes'],
+    queryFn: async () => {
+      const response = await fetch('/api/past-recipes');
+      if (!response.ok) {
+        throw new Error('Failed to fetch past recipes');
+      }
+      return response.json();
+    }
+  });
+  
+  // Convert PastRecipe[] to Recipe[] format for display
+  const pastRecipes: Recipe[] = (pastRecipesData || []).map((recipe: PastRecipe) => ({
+    id: recipe.id,
+    title: recipe.title,
+    image: recipe.image,
+    calories: recipe.calories,
+    cookTime: recipe.cookTime,
+    description: recipe.description,
+    recipeId: recipe.recipeId
+  }));
 
   // Get inventory hooks
   const { 
@@ -255,7 +292,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
               <div className="flex-1">
                 <h3 className="text-white font-semibold text-lg mb-1">Smart Recipe Generator</h3>
                 <p className="text-white/90 text-sm mb-3">
-                  Get recipes made <span className="font-bold underline">exclusively</span> from ingredients in your inventory.
+                  Get recipes made with <span className="font-bold underline">any</span> ingredients in your inventory.
                 </p>
                 <Button 
                   className="bg-white text-teal-600 hover:bg-white/90"
@@ -281,7 +318,24 @@ export default function Home({ onStartNewSession }: HomeProps) {
             </Button>
           </div>
           
-          {pastRecipes.length === 0 ? (
+          {isPastRecipesLoading ? (
+            // Loading state
+            <div className="grid grid-cols-2 gap-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="bg-white rounded-xl overflow-hidden shadow-sm animate-pulse">
+                  <div className="aspect-square bg-gray-200"></div>
+                  <div className="p-3">
+                    <div className="h-4 bg-gray-200 rounded mb-2"></div>
+                    <div className="flex justify-between">
+                      <div className="h-3 bg-gray-200 rounded w-16"></div>
+                      <div className="h-3 bg-gray-200 rounded w-12"></div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : pastRecipes.length === 0 ? (
+            // Empty state
             <div className="bg-white rounded-xl p-6 text-center shadow-sm">
               <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-4">
                 <ChefHat className="h-8 w-8 text-gray-400" />
@@ -295,12 +349,13 @@ export default function Home({ onStartNewSession }: HomeProps) {
               </Button>
             </div>
           ) : (
+            // Recipes grid
             <div className="grid grid-cols-2 gap-4">
               {pastRecipes.map((recipe) => (
                 <div 
                   key={recipe.id} 
                   className="bg-white rounded-xl overflow-hidden shadow-sm"
-                  onClick={() => navigate('/recipes')}
+                  onClick={() => navigate(recipe.recipeId ? `/cooking-instructions?recipeId=${recipe.recipeId}` : '/recipes')}
                   style={{ cursor: 'pointer' }}
                 >
                   <div className="aspect-square bg-gray-200 relative">
