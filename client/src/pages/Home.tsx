@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -9,6 +8,7 @@ import InventoryItem from "@/components/InventoryItem";
 import Navigation from "@/components/Navigation";
 import { Button } from "@/components/ui/button";
 import { capitalizeWords } from "@/lib/utils";
+import { useInventory } from "@/hooks/useInventory";
 
 interface Recipe {
   id: number;
@@ -60,17 +60,26 @@ export default function Home({ onStartNewSession }: HomeProps) {
   // Sample past recipes (empty initially)
   const pastRecipes: Recipe[] = [];
 
-  // Fetch inventory items with optional location filter
-  const { data: inventoryItems = [], isLoading } = useQuery({
-    queryKey: ['/api/inventory', filterLocation],
-    queryFn: async ({ queryKey }) => {
-      const location = queryKey[1];
-      const url = location ? `/api/inventory?location=${location}` : '/api/inventory';
-      const response = await fetch(url, { credentials: 'include' });
-      if (!response.ok) throw new Error('Failed to fetch inventory items');
-      return response.json();
-    }
-  });
+  // Get inventory hooks
+  const { 
+    getInventoryByLocation, 
+    updateInventoryItem,
+    deleteInventoryItem,
+    inventoryItems: allInventoryItems,
+    isLoading: isLoadingAll
+  } = useInventory();
+  
+  // Get location-specific inventory items if a filter is applied
+  const { 
+    data: filteredInventoryItems = [], 
+    isLoading: isLoadingFiltered 
+  } = filterLocation 
+    ? getInventoryByLocation(filterLocation)
+    : { data: allInventoryItems, isLoading: isLoadingAll };
+  
+  // Use the appropriate inventory items based on filter
+  const inventoryItems = filterLocation ? filteredInventoryItems : allInventoryItems;
+  const isLoading = filterLocation ? isLoadingFiltered : isLoadingAll;
 
   // Handle filter change
   const handleFilterChange = (location: string | null) => {
@@ -81,22 +90,13 @@ export default function Home({ onStartNewSession }: HomeProps) {
   // Handle delete item
   const handleDeleteItem = async (id: number) => {
     try {
-      await fetch(`/api/inventory/${id}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
+      await deleteInventoryItem.mutateAsync(id);
       
       toast({
         title: "Item removed",
         description: "The item has been removed from your inventory",
         variant: "default",
       });
-      
-      // Invalidate inventory query to refresh data
-      const queryClient = (window as any).__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__?.getClientState();
-      if (queryClient) {
-        queryClient.invalidateQueries({ queryKey: ['/api/inventory', filterLocation] });
-      }
     } catch (error) {
       toast({
         title: "Error",
@@ -109,30 +109,13 @@ export default function Home({ onStartNewSession }: HomeProps) {
   // Handle edit item
   const handleEditItem = async (id: number, updates: { quantity?: string, unit?: string }) => {
     try {
-      const response = await fetch(`/api/inventory/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(updates),
-        credentials: 'include'
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to update item');
-      }
+      await updateInventoryItem.mutateAsync({ id, data: updates });
       
       toast({
         title: "Item updated",
         description: "The item has been updated in your inventory",
         variant: "default",
       });
-      
-      // Invalidate inventory query to refresh data
-      const queryClient = (window as any).__REACT_QUERY_DEVTOOLS_GLOBAL_HOOK__?.getClientState();
-      if (queryClient) {
-        queryClient.invalidateQueries({ queryKey: ['/api/inventory', filterLocation] });
-      }
     } catch (error) {
       toast({
         title: "Error",
