@@ -1,6 +1,7 @@
-import { Home, Search, Bell, User, ChefHat } from 'lucide-react';
+import { Home, Search, User, ChefHat, Bell } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Button } from "@/components/ui/button";
+import ExpiryNotifications from '@/components/ExpiryNotifications';
 
 interface NavigationProps {
   activePage: 'home' | 'search' | 'notifications' | 'profile' | 'recipes';
@@ -53,11 +54,9 @@ export default function Navigation({ activePage }: NavigationProps) {
           {/* Empty space for the middle button */}
           <div className="w-16"></div>
           
-          <button 
-            className={`flex items-center justify-center w-10 h-10 ${getNavItemClasses('notifications')}`}
-          >
-            <Bell strokeWidth={1.5} className="h-7 w-7" />
-          </button>
+          <div className={`flex items-center justify-center w-10 h-10 ${getNavItemClasses('notifications')}`}>
+            <ExpiryNotifications />
+          </div>
           
           <button 
             className={`flex items-center justify-center w-10 h-10 ${getNavItemClasses('profile')}`}

@@ -4,8 +4,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Pencil } from 'lucide-react';
+import { Pencil, Calendar } from 'lucide-react';
 import { capitalizeWords } from '@/lib/utils';
+import { DatePicker } from '@/components/ui/date-picker';
 
 interface InventoryItemProps {
   item: {
@@ -19,7 +20,7 @@ interface InventoryItemProps {
     expiryDate?: string;
   };
   onDelete: () => void;
-  onEdit?: (id: number, updates: { quantity?: string, unit?: string }) => void;
+  onEdit?: (id: number, updates: { quantity?: string, unit?: string, expiryDate?: string }) => void;
 }
 
 export default function InventoryItem({ item, onDelete, onEdit }: InventoryItemProps) {
@@ -27,6 +28,9 @@ export default function InventoryItem({ item, onDelete, onEdit }: InventoryItemP
   const [isEditing, setIsEditing] = useState(false);
   const [editQuantity, setEditQuantity] = useState(item.quantity || '1');
   const [editUnit, setEditUnit] = useState(item.unit || '');
+  const [editExpiryDate, setEditExpiryDate] = useState<Date | undefined>(
+    item.expiryDate ? new Date(item.expiryDate) : undefined
+  );
   
   const addedDate = new Date(item.addedDate);
   const expiryDate = item.expiryDate ? new Date(item.expiryDate) : null;
@@ -172,6 +176,16 @@ export default function InventoryItem({ item, onDelete, onEdit }: InventoryItemP
                   className="w-full"
                 />
               </div>
+              
+              <div className="space-y-2">
+                <Label>Expiration Date</Label>
+                <DatePicker 
+                  date={editExpiryDate} 
+                  setDate={setEditExpiryDate}
+                  placeholder="Set expiration date"
+                  className="w-full"
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button 
@@ -179,6 +193,7 @@ export default function InventoryItem({ item, onDelete, onEdit }: InventoryItemP
                 onClick={() => {
                   setEditQuantity(item.quantity || '1');
                   setEditUnit(item.unit || '');
+                  setEditExpiryDate(item.expiryDate ? new Date(item.expiryDate) : undefined);
                   setIsEditing(false);
                 }}
               >
@@ -187,10 +202,24 @@ export default function InventoryItem({ item, onDelete, onEdit }: InventoryItemP
               <Button 
                 onClick={() => {
                   if (onEdit) {
-                    onEdit(item.id, { 
+                    const updates: { 
+                      quantity?: string; 
+                      unit?: string; 
+                      expiryDate?: string 
+                    } = { 
                       quantity: editQuantity, 
                       unit: editUnit 
-                    });
+                    };
+                    
+                    // Format date for API or set to null to remove the date
+                    if (editExpiryDate) {
+                      updates.expiryDate = format(editExpiryDate, 'yyyy-MM-dd');
+                    } else if (item.expiryDate && !editExpiryDate) {
+                      // If previously had a date and now it's removed, explicitly set to null
+                      updates.expiryDate = null as unknown as string;
+                    }
+                    
+                    onEdit(item.id, updates);
                     setIsEditing(false);
                   }
                 }}

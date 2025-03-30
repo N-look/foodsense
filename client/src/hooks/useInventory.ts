@@ -8,8 +8,7 @@ export function useInventory() {
     queryKey: ['/api/inventory'],
   });
 
-  // Fetch inventory items by location - this now takes the location as a parameter
-  // for the query function instead of returning a hook
+  // Fetch inventory items by location
   const { data: fridgeItems = [], isLoading: isLoadingFridge } = useQuery({
     queryKey: ['/api/inventory', 'Fridge'],
     queryFn: async () => {
@@ -30,6 +29,19 @@ export function useInventory() {
         credentials: 'include'
       });
       if (!response.ok) throw new Error('Failed to fetch cabinet inventory');
+      return response.json();
+    },
+    enabled: true
+  });
+  
+  // Get expiring items (within 7 days by default)
+  const { data: expiringItems = [], isLoading: isLoadingExpiring } = useQuery({
+    queryKey: ['/api/inventory', 'expiring'],
+    queryFn: async () => {
+      const response = await fetch('/api/inventory?expiring=true&days=7', {
+        credentials: 'include'
+      });
+      if (!response.ok) throw new Error('Failed to fetch expiring items');
       return response.json();
     },
     enabled: true
@@ -72,6 +84,7 @@ export function useInventory() {
   const getItemsByLocation = (location: string) => {
     if (location === 'Fridge') return fridgeItems;
     if (location === 'Cabinet') return cabinetItems;
+    if (location === 'Expiring') return expiringItems;
     return inventoryItems;
   };
   
@@ -79,16 +92,23 @@ export function useInventory() {
   const getLoadingStateByLocation = (location: string) => {
     if (location === 'Fridge') return isLoadingFridge;
     if (location === 'Cabinet') return isLoadingCabinet;
+    if (location === 'Expiring') return isLoadingExpiring;
     return isLoading;
   };
+  
+  // Calculate and return the expiring items count
+  const expiringItemsCount = expiringItems.length;
 
   return {
     inventoryItems,
     fridgeItems,
     cabinetItems,
+    expiringItems,
+    expiringItemsCount,
     isLoading,
     isLoadingFridge,
     isLoadingCabinet,
+    isLoadingExpiring,
     isError,
     refetch,
     getItemsByLocation,

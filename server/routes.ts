@@ -16,12 +16,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/inventory", async (req: Request, res: Response) => {
     try {
       const location = req.query.location as string | undefined;
-
+      const expiring = req.query.expiring === 'true';
+      const days = parseInt(req.query.days as string) || 7; // Default 7 days for expiring items
+      
       let items;
       if (location) {
         items = await storage.getInventoryItemsByLocation(location);
       } else {
         items = await storage.getInventoryItems();
+      }
+
+      // Filter for expiring items if requested
+      if (expiring) {
+        const now = new Date();
+        const cutoffDate = new Date();
+        cutoffDate.setDate(now.getDate() + days);
+        
+        items = items.filter(item => {
+          if (!item.expiryDate) return false;
+          
+          const expiryDate = new Date(item.expiryDate);
+          return expiryDate <= cutoffDate && expiryDate >= now;
+        });
       }
 
       res.json(items);
