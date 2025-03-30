@@ -296,7 +296,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("Processing recipe suggestion request with Claude AI");
 
       // Build prompt text based on whether we have focused ingredients
-      let promptText = `I have ONLY these ingredients in my inventory (with quantities): ${detailedInventory.join(", ")}.`;
+      let promptText = `I have ONLY these ingredients in my inventory (with quantities): ${detailedInventory.join(", ")}. IT'S CRITICAL that you ONLY suggest recipes that use ingredients from this exact list and in the quantities I have available. DO NOT include any ingredients I don't have.`;
 
       // If there's a focused ingredient(s), add a request to include it/them
       if (focusIngredient) {
@@ -375,7 +375,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         model: "claude-3-7-sonnet-20250219", // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
         max_tokens: 4000,
         system:
-          "You are a cooking assistant that specializes in creating recipes from available ingredients ONLY. You need to respect ingredient quantities when suggesting recipes. Never suggest ingredients that aren't in the user's inventory, and never suggest using more of an ingredient than the user has available. For each recipe, provide a valid YouTube video ID for an instructional cooking video that closely matches the recipe. The video ID should be the unique identifier from a YouTube URL (e.g., 'dQw4w9WgXcQ' from https://www.youtube.com/watch?v=dQw4w9WgXcQ). Make sure to suggest real, existing YouTube videos that show how to prepare the same or very similar recipes.",
+          "You are a cooking assistant that specializes in creating recipes STRICTLY from available ingredients ONLY. This is CRITICAL: You MUST respect ingredient quantities when suggesting recipes and ONLY use ingredients the user has in their inventory. Never suggest ingredients that aren't explicitly listed in the user's inventory, and never suggest using more of an ingredient than the user has available. Double-check all recipes to ensure they only use available ingredients before returning them.\n\nFor each recipe, provide a valid YouTube video ID for an instructional cooking video that closely matches the recipe. The video ID should be the unique identifier from a YouTube URL (e.g., 'dQw4w9WgXcQ' from https://www.youtube.com/watch?v=dQw4w9WgXcQ). Make sure to suggest real, existing YouTube videos that show how to prepare the same or very similar recipes.",
         messages: [
           {
             role: "user",
@@ -411,8 +411,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const suggestedRecipes = JSON.parse(jsonMatch[0]);
         console.log(`Claude suggested ${suggestedRecipes.length} recipes`);
-
-        res.json(suggestedRecipes);
+        
+        // Verify that recipes only use ingredients from inventory
+        const verifiedRecipes = [];
+        
+        // Helper function to check if ingredients are in inventory with comprehensive matching
+        const isIngredientInInventory = (ingredient: string, inventoryItems: any[]) => {
+          // Clean the ingredient text (remove quantities, units, etc)
+          const cleanedIngredient = ingredient
+            .replace(/^[\d\s\/.,]+(?:cups?|tablespoons?|teaspoons?|pounds?|ounces?|grams?|kilograms?|ml|liters?|pinch(?:es)?|dash(?:es)?|bunch(?:es)?|cloves?|head(?:s)?|to taste|optional|\(.*?\))*/i, '')
+            .trim()
+            .toLowerCase();
+            
+          // Remove common cooking terms that might interfere with matching
+          const normalizedIngredient = cleanedIngredient
+            .replace(/(fresh|frozen|cold|warm|hot|boiled|dried|dry|raw|cooked|chopped|diced|sliced|minced|grated|whole|peeled|unpeeled|skinless|boneless|organic|large|medium|small|ripe|optional|to taste)/g, '')
+            .trim();
+          
+          // Convert to base form (remove plurality)
+          const baseIngredient = normalizedIngredient
+            .replace(/(?:s|es|ies)$/, '')
+            .trim();
+          
+          // Try different matching strategies in order of preference
+          
+          // Strategy 1: Direct exact matches
+          for (const item of inventoryItems) {
+            const invName = item.name.toLowerCase().trim();
+            if (invName === normalizedIngredient || invName === cleanedIngredient || 
+                invName === baseIngredient) {
+              return true;
+            }
+          }
+          
+          // Strategy 2: Base form matches (handle pluralization)
+          for (const item of inventoryItems) {
+            const invName = item.name.toLowerCase().trim();
+            const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+            if (baseInvName === baseIngredient) {
+              return true;
+            }
+          }
+          
+          // Strategy 3: Containment matches (one contains the other)
+          for (const item of inventoryItems) {
+            const invName = item.name.toLowerCase().trim();
+            const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+            
+            // Check if one string fully contains the other
+            if (baseIngredient.includes(baseInvName) || baseInvName.includes(baseIngredient)) {
+              return true;
+            }
+          }
+          
+          // Strategy 4: Word-based matching for multi-word ingredients
+          if (baseIngredient.includes(' ')) {
+            for (const item of inventoryItems) {
+              const invName = item.name.toLowerCase().trim();
+              const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+              
+              // Look for significant word matches (words with length > 3)
+              if (baseIngredient.split(/\s+/).some((word: string) => 
+                  word.length > 3 && baseInvName.includes(word)) ||
+                  baseInvName.split(/\s+/).some((word: string) => 
+                  word.length > 3 && baseIngredient.includes(word))) {
+                return true;
+              }
+            }
+          }
+          
+          // No match found with any strategy
+          console.log(`Could not find ingredient '${ingredient}' in inventory`);
+          return false;
+        };
+        
+        // Check each recipe
+        for (const recipe of suggestedRecipes) {
+          const missingIngredients = [];
+          
+          // Check each ingredient
+          for (const ingredient of recipe.ingredients) {
+            if (!isIngredientInInventory(ingredient, allInventoryItems)) {
+              missingIngredients.push(ingredient);
+            }
+          }
+          
+          if (missingIngredients.length === 0) {
+            // Recipe is fully verified - all ingredients are in inventory
+            verifiedRecipes.push(recipe);
+          } else {
+            // Log the missing ingredients
+            console.log(`Recipe "${recipe.title}" has missing ingredients: ${missingIngredients.join(", ")}`);
+          }
+        }
+        
+        // If we have verified recipes, return those, otherwise return all suggestions
+        const recipesToReturn = verifiedRecipes.length > 0 ? verifiedRecipes : suggestedRecipes;
+        console.log(`Returning ${recipesToReturn.length} verified recipes out of ${suggestedRecipes.length} suggestions`);
+        
+        res.json(recipesToReturn);
       } catch (parseError) {
         console.error("Error parsing Claude recipe suggestions:", parseError);
         res
@@ -477,48 +574,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Get current inventory
         const inventoryItems = await storage.getInventoryItems();
         
-        // Helper function to find matching inventory item with improved matching
+        // Helper function to find matching inventory item with comprehensive matching strategies
         const findMatchingInventoryItem = (ingredientText: string) => {
           // Normalize and clean the ingredient name
           const normalizedText = ingredientText.toLowerCase().trim();
           
+          // Remove quantity and unit information that might be in the ingredient text
+          const cleanedFromQuantities = normalizedText
+            .replace(/^[\d\s\/.,]+(?:cups?|tablespoons?|teaspoons?|pounds?|ounces?|grams?|kilograms?|ml|liters?|pinch(?:es)?|dash(?:es)?|bunch(?:es)?|cloves?|head(?:s)?|to taste|optional|\(.*?\))*/i, '')
+            .trim();
+          
           // Remove common cooking modifiers and descriptors
-          const cleanedText = normalizedText
+          const cleanedFromModifiers = cleanedFromQuantities
             .replace(/(fresh|frozen|cold|warm|hot|boiled|dried|dry|raw|cooked|chopped|diced|sliced|minced|grated|whole|peeled|unpeeled|skinless|boneless|organic|large|medium|small|ripe|optional|to taste)/g, '')
             .trim();
             
           // Convert to base form (remove plurality)
-          const baseText = cleanedText
+          const baseText = cleanedFromModifiers
             .replace(/(?:s|es|ies)$/, '')
             .trim();
             
-          // First try exact matches
+          // Try different matching strategies in order of preference
+          
+          // Strategy 1: Direct exact matches
           let matches = inventoryItems.filter(item => {
             const invName = item.name.toLowerCase().trim();
-            return invName === normalizedText || invName === cleanedText || invName === baseText;
+            return invName === normalizedText || invName === cleanedFromQuantities || 
+                   invName === cleanedFromModifiers || invName === baseText;
           });
           
-          // If no exact matches, try partial/fuzzy matches
+          // Strategy 2: Base form matches (handle pluralization)
+          if (matches.length === 0) {
+            matches = inventoryItems.filter(item => {
+              const invName = item.name.toLowerCase().trim();
+              const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+              return baseInvName === baseText;
+            });
+          }
+          
+          // Strategy 3: Containment matches (one contains the other)
           if (matches.length === 0) {
             matches = inventoryItems.filter(item => {
               const invName = item.name.toLowerCase().trim();
               const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
               
-              // Check for contained words
-              return baseText.includes(baseInvName) || 
-                     baseInvName.includes(baseText) ||
-                     // Check for significant word matches
-                     baseText.split(/\s+/).some((word: string) => 
-                       word.length > 2 && baseInvName.includes(word)
-                     ) ||
-                     baseInvName.split(/\s+/).some((word: string) => 
-                       word.length > 2 && baseText.includes(word)
-                     );
+              // Check if one string fully contains the other
+              return baseText.includes(baseInvName) || baseInvName.includes(baseText);
+            });
+          }
+          
+          // Strategy 4: Word-based matching for multi-word ingredients
+          if (matches.length === 0 && baseText.includes(' ')) {
+            matches = inventoryItems.filter(item => {
+              const invName = item.name.toLowerCase().trim();
+              const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
+              
+              // Look for significant word matches
+              return baseText.split(/\s+/).some((word: string) => 
+                word.length > 3 && baseInvName.includes(word)
+              ) ||
+              baseInvName.split(/\s+/).some((word: string) => 
+                word.length > 3 && baseText.includes(word)
+              );
             });
           }
           
           // Debug log
           console.log(`Matching '${ingredientText}' - Found ${matches.length} matches: ${matches.map(m => m.name).join(', ')}`);
+          
+          // If multiple matches found, return the one with the closest name length to the ingredient
+          // This helps prevent matching "tomato" to "tomato sauce" when both are in inventory
+          if (matches.length > 1) {
+            return matches.sort((a, b) => {
+              const aDiff = Math.abs(a.name.length - baseText.length);
+              const bDiff = Math.abs(b.name.length - baseText.length);
+              return aDiff - bDiff;
+            })[0];
+          }
           
           return matches.length > 0 ? matches[0] : null;
         };

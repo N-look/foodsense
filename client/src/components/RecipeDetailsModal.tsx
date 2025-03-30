@@ -138,26 +138,55 @@ export default function RecipeDetailsModal({
       const deductedIngredients: DeductedIngredient[] = inventory.deductedIngredients || [];
       const ingredientsNotFound: string[] = inventory.ingredientsNotFound || [];
       
-      // Create a list of deducted ingredients for the toast message
+      // Create a detailed list of deducted ingredients for the toast message
       let deductionMessage = "";
       if (deductedIngredients.length > 0) {
-        const ingredientsList = deductedIngredients
-          .map(item => `${item.name} (-${item.quantityUsed})`)
-          .join(", ");
-        deductionMessage = `Used ingredients: ${ingredientsList}`;
+        // Construct a nicely formatted deduction summary 
+        deductionMessage = (
+          <div className="space-y-2 mt-1">
+            <p>The following ingredients were deducted from your inventory:</p>
+            <ul className="text-sm max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-50">
+              {deductedIngredients.map((item, index) => (
+                <li key={index} className="flex justify-between py-1">
+                  <span className="font-medium">{capitalizeWords(item.name)}</span>
+                  <span className="text-red-600 font-medium">-{item.quantityUsed}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
       }
       
-      // Create a warning for ingredients not found
+      // Create a detailed warning for ingredients not found
       let notFoundMessage = "";
       if (ingredientsNotFound.length > 0) {
-        notFoundMessage = `Some ingredients weren't found in your inventory: ${ingredientsNotFound.join(", ")}`;
+        notFoundMessage = (
+          <div className="space-y-2 mt-1">
+            <p>Some ingredients couldn't be found in your inventory:</p>
+            <ul className="text-sm max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-50">
+              {ingredientsNotFound.map((item, index) => (
+                <li key={index} className="py-1 text-amber-700">
+                  {capitalizeWords(item)}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-gray-600">
+              This can happen when ingredient names don't exactly match your inventory items.
+            </p>
+          </div>
+        );
       }
       
       // Display success message showing what was used
       toast({
         title: "Recipe Marked as Used",
-        description: `"${recipe.title}" has been added to your Past Recipes. ${deductionMessage}`,
-        duration: 5000
+        description: (
+          <div>
+            <p>"{recipe.title}" has been added to your Past Recipes.</p>
+            {deductionMessage}
+          </div>
+        ),
+        duration: 7000
       });
       
       // If there were ingredients not found, show a separate warning toast
@@ -166,7 +195,7 @@ export default function RecipeDetailsModal({
           title: "Some Ingredients Not Found",
           description: notFoundMessage,
           variant: "destructive",
-          duration: 5000
+          duration: 7000
         });
       }
       
