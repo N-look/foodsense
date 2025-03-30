@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat } from "lucide-react";
+import { Heart, Clock, ChevronRight, ShoppingCart, ChefHat, LogOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import InventoryItem from "@/components/InventoryItem";
@@ -11,6 +11,7 @@ import RecipeDetailsModal from "@/components/RecipeDetailsModal";
 import { Button } from "@/components/ui/button";
 import { capitalizeWords } from "@/lib/utils";
 import { useInventory } from "@/hooks/useInventory";
+import { useAuth } from "@/hooks/use-auth";
 
 interface Recipe {
   id: number;
@@ -49,6 +50,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
   const [showInventoryDialog, setShowInventoryDialog] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<any | null>(null);
   const { toast } = useToast();
+  const { user, logoutMutation } = useAuth();
   
   // Time of day greeting
   const getGreeting = () => {
@@ -154,11 +156,20 @@ export default function Home({ onStartNewSession }: HomeProps) {
           <div className="flex items-center text-gray-400 mb-1.5">
             <span className="mr-2">☀️</span>
             <span>{getGreeting()}</span>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-3">
+              <button
+                onClick={() => logoutMutation.mutate()}
+                className="flex items-center text-gray-500 hover:text-primary transition-colors"
+                title="Logout"
+              >
+                <LogOut className="h-5 w-5" />
+              </button>
               <ShoppingCart className="h-6 w-6" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Alena Sabyan</h1>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {user ? user.name : 'Welcome'}
+          </h1>
         </header>
 
         {/* Explore Recipes section */}

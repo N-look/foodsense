@@ -1,10 +1,11 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertInventoryItemSchema, insertPastRecipeSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import axios from "axios";
 import Anthropic from "@anthropic-ai/sdk";
+import { setupAuth } from "./auth";
 
 // Anthropic API setup for Claude
 const anthropic = new Anthropic({
@@ -12,6 +13,16 @@ const anthropic = new Anthropic({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Set up authentication routes
+  setupAuth(app);
+  
+  // Middleware to check if user is authenticated
+  const ensureAuthenticated = (req: Request, res: Response, next: NextFunction) => {
+    if (req.isAuthenticated()) {
+      return next();
+    }
+    res.status(401).json({ message: "Unauthorized" });
+  };
   // API routes for inventory management
   app.get("/api/inventory", async (req: Request, res: Response) => {
     try {

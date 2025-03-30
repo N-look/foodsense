@@ -13,9 +13,16 @@ import RecipePrompt from "@/pages/RecipePrompt";
 import AutoRecipes from "@/pages/AutoRecipes";
 import CookingInstructions from "@/pages/CookingInstructions";
 import PastRecipes from "@/pages/PastRecipes";
+import AuthPage from "@/pages/auth-page";
 import { useState } from "react";
+import { AuthProvider } from "@/hooks/use-auth";
+import { useAuth } from "@/hooks/use-auth";
+import { Redirect } from "wouter";
+import { Loader2 } from "lucide-react";
 
-function Router() {
+function AppRoutes() {
+  const { user, isLoading } = useAuth();
+  
   // State for recognized items and selected location to pass between pages
   const [recognizedItems, setRecognizedItems] = useState<any[]>([]);
   const [selectedLocation, setSelectedLocation] = useState<string>("Fridge");
@@ -59,54 +66,92 @@ function Router() {
     setSessionItems([]);
     setCurrentImageIndex(0);
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
   
   return (
     <Switch>
+      <Route path="/auth">
+        {user ? <Redirect to="/" /> : <AuthPage />}
+      </Route>
+      
       <Route path="/">
-        <Home onStartNewSession={resetSession} />
+        {!user ? (
+          <Redirect to="/auth" />
+        ) : (
+          <Home onStartNewSession={resetSession} />
+        )}
       </Route>
+
       <Route path="/camera">
-        <Camera 
-          onImageCaptured={handleImageCapture}
-          captureCount={capturedImages.length}
-        />
+        {!user ? (
+          <Redirect to="/auth" />
+        ) : (
+          <Camera 
+            onImageCaptured={handleImageCapture}
+            captureCount={capturedImages.length}
+          />
+        )}
       </Route>
+
       <Route path="/processing">
-        <Processing 
-          imageData={capturedImages[currentImageIndex] || null}
-          onRecognitionComplete={handleRecognitionComplete}
-          imageIndex={currentImageIndex}
-          totalImages={capturedImages.length}
-          selectedLocation={selectedLocation}
-        />
+        {!user ? (
+          <Redirect to="/auth" />
+        ) : (
+          <Processing 
+            imageData={capturedImages[currentImageIndex] || null}
+            onRecognitionComplete={handleRecognitionComplete}
+            imageIndex={currentImageIndex}
+            totalImages={capturedImages.length}
+            selectedLocation={selectedLocation}
+          />
+        )}
       </Route>
+
       <Route path="/results">
-        <Results 
-          recognizedItems={recognizedItems}
-          selectedLocation={selectedLocation}
-          onLocationChange={setSelectedLocation}
-          onTakeMorePhotos={handleTakeMorePhotos}
-          capturedImagesCount={capturedImages.length}
-        />
+        {!user ? (
+          <Redirect to="/auth" />
+        ) : (
+          <Results 
+            recognizedItems={recognizedItems}
+            selectedLocation={selectedLocation}
+            onLocationChange={setSelectedLocation}
+            onTakeMorePhotos={handleTakeMorePhotos}
+            capturedImagesCount={capturedImages.length}
+          />
+        )}
       </Route>
+
       <Route path="/recipes">
-        <Recipes />
+        {!user ? <Redirect to="/auth" /> : <Recipes />}
       </Route>
+
       <Route path="/recipe-suggestions">
-        <RecipeSuggestions />
+        {!user ? <Redirect to="/auth" /> : <RecipeSuggestions />}
       </Route>
+
       <Route path="/recipe-prompt">
-        <RecipePrompt />
+        {!user ? <Redirect to="/auth" /> : <RecipePrompt />}
       </Route>
+
       <Route path="/auto-recipes">
-        <AutoRecipes />
+        {!user ? <Redirect to="/auth" /> : <AutoRecipes />}
       </Route>
+
       <Route path="/cooking-instructions">
-        <CookingInstructions />
+        {!user ? <Redirect to="/auth" /> : <CookingInstructions />}
       </Route>
+
       <Route path="/past-recipes">
-        <PastRecipes />
+        {!user ? <Redirect to="/auth" /> : <PastRecipes />}
       </Route>
+
       <Route>
         <NotFound />
       </Route>
@@ -117,10 +162,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="relative h-screen flex flex-col bg-gray-100">
-        <Router />
-        <Toaster />
-      </div>
+      <AuthProvider>
+        <div className="relative h-screen flex flex-col bg-gray-100">
+          <AppRoutes />
+          <Toaster />
+        </div>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
