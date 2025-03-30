@@ -15,7 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Clock, Flame, Share2, ChefHat, ArrowRight, Check, ExternalLink, Bookmark } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface RecipeDetailsModalProps {
   recipe: {
@@ -237,6 +238,9 @@ export default function RecipeDetailsModal({
     // Here we'd typically update the server data
   };
   
+  // Setup toast notifications
+  const { toast } = useToast();
+  
   // Handle marking recipe as used
   const markAsUsed = async () => {
     try {
@@ -289,25 +293,33 @@ export default function RecipeDetailsModal({
       
       console.log("Recipe saved successfully! Ingredients deducted:", deductedIngredients.length);
       
-      // Invalidate inventory queries to force a refresh
-      if (deductedIngredients.length > 0) {
-        if (typeof window !== 'undefined') {
-          // Force reload inventory data by refreshing the page
-          // This ensures inventory counts are updated in the UI
-          window.location.href = '/';
-        }
-      }
+      // Show success toast notification instead of alert
+      toast({
+        title: "Recipe Cooked!",
+        description: `"${recipe.title}" has been saved and ${deductedIngredients.length} ingredients have been deducted from your inventory.`,
+        duration: 5000, // 5 seconds
+      });
       
-      // Optionally show success alert
-      alert(`Recipe "${recipe.title}" has been saved and ingredients have been deducted from your inventory.`);
+      // Invalidate inventory queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
       
       // Close the modal after successful operation
       setIsOpen(false);
       
+      // Navigate to past recipes page if we're not already there
+      if (!window.location.pathname.includes('past-recipes')) {
+        navigate('/recipes');
+      }
+      
     } catch (error) {
       console.error("Error marking recipe as used:", error);
-      // Show error to user
-      alert("Something went wrong when trying to save this recipe. Please try again.");
+      // Show error toast notification instead of alert
+      toast({
+        title: "Something went wrong",
+        description: "Failed to save this recipe. Please try again.",
+        variant: "destructive",
+        duration: 3000,
+      });
     } finally {
       setIsMarkingAsUsed(false);
     }
