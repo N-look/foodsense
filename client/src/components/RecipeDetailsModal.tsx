@@ -13,8 +13,10 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Clock, Flame, Share2, ChefHat, ArrowRight, Check } from "lucide-react";
+import { Heart, Clock, Flame, Share2, ChefHat, ArrowRight, Check, ExternalLink, Bookmark } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 interface RecipeDetailsModalProps {
   recipe: {
@@ -79,10 +81,62 @@ export default function RecipeDetailsModal({
     "Plate and serve with garnish if desired."
   ];
 
+  const { toast } = useToast();
+  const [isMarkingAsUsed, setIsMarkingAsUsed] = useState(false);
+  
   // Handle favorite toggling
   const toggleFavorite = () => {
     setIsFavorite(!isFavorite);
     // Here we'd typically update the server data
+  };
+  
+  // Handle marking recipe as used
+  const markAsUsed = async () => {
+    try {
+      setIsMarkingAsUsed(true);
+      
+      // Prepare recipe data for storing as "used"
+      const pastRecipe = {
+        recipeId: recipe.id,
+        title: recipe.title,
+        description: recipe.description,
+        image: recipe.image,
+        cookTime: recipe.cookTime,
+        calories: recipe.calories,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps || [],
+        youtubeVideoId: recipe.youtubeVideoId || null
+      };
+      
+      // Save to past recipes
+      const response = await fetch('/api/past-recipes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(pastRecipe)
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error ${response.status}`);
+      }
+      
+      toast({
+        title: "Recipe Saved",
+        description: `"${recipe.title}" has been added to your Past Recipes`,
+        duration: 3000
+      });
+      
+    } catch (error) {
+      console.error("Error marking recipe as used:", error);
+      toast({
+        title: "Error Saving Recipe",
+        description: "There was a problem saving this recipe. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsMarkingAsUsed(false);
+    }
   };
 
   return (
@@ -232,7 +286,18 @@ export default function RecipeDetailsModal({
           {/* Video Tutorial */}
           {recipe.youtubeVideoId && (
             <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-3">Video Tutorial</h3>
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="text-lg font-semibold">Video Tutorial</h3>
+                <a 
+                  href={`https://www.youtube.com/watch?v=${recipe.youtubeVideoId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-800 text-sm flex items-center gap-1"
+                >
+                  Watch on YouTube
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
               <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden">
                 <iframe
                   src={`https://www.youtube.com/embed/${recipe.youtubeVideoId}`}
@@ -247,39 +312,53 @@ export default function RecipeDetailsModal({
         </ScrollArea>
         
         <DialogFooter className="bg-gray-50 p-4">
-          <div className="flex gap-2 w-full">
-            <Button variant="outline" className="flex-1" onClick={() => setIsOpen(false)}>
-              Close
-            </Button>
+          <div className="flex flex-col gap-2 w-full">
+            {/* Mark as Used button - First row */}
             <Button 
-              className="flex-1 bg-teal-600 hover:bg-teal-700"
-              onClick={() => {
-                // Close the modal
-                setIsOpen(false);
-                
-                // Create URL parameters with recipe information
-                const params = new URLSearchParams();
-                params.append('recipeId', recipe.id);
-                params.append('title', recipe.title);
-                params.append('image', recipe.image);
-                params.append('description', recipe.description);
-                
-                // Add YouTube video ID if available
-                if (recipe.youtubeVideoId) {
-                  params.append('videoId', recipe.youtubeVideoId);
-                }
-                
-                // Add recipe steps if available
-                if (recipe.steps && recipe.steps.length > 0) {
-                  params.append('steps', encodeURIComponent(JSON.stringify(recipe.steps)));
-                }
-                
-                // Navigate to the cooking instructions page
-                navigate(`/cooking-instructions?${params.toString()}`);
-              }}
+              variant="outline" 
+              className="w-full flex justify-center items-center gap-1 border-purple-200 text-purple-700 hover:bg-purple-50"
+              onClick={markAsUsed}
+              disabled={isMarkingAsUsed}
             >
-              Start Cooking <ArrowRight className="h-4 w-4 ml-2" />
+              <Bookmark className="h-4 w-4" />
+              {isMarkingAsUsed ? "Saving..." : "Mark Recipe as Used"}
             </Button>
+            
+            {/* Close and Start Cooking buttons - Second row */}
+            <div className="flex gap-2 w-full">
+              <Button variant="outline" className="flex-1" onClick={() => setIsOpen(false)}>
+                Close
+              </Button>
+              <Button 
+                className="flex-1 bg-teal-600 hover:bg-teal-700"
+                onClick={() => {
+                  // Close the modal
+                  setIsOpen(false);
+                  
+                  // Create URL parameters with recipe information
+                  const params = new URLSearchParams();
+                  params.append('recipeId', recipe.id);
+                  params.append('title', recipe.title);
+                  params.append('image', recipe.image);
+                  params.append('description', recipe.description);
+                  
+                  // Add YouTube video ID if available
+                  if (recipe.youtubeVideoId) {
+                    params.append('videoId', recipe.youtubeVideoId);
+                  }
+                  
+                  // Add recipe steps if available
+                  if (recipe.steps && recipe.steps.length > 0) {
+                    params.append('steps', encodeURIComponent(JSON.stringify(recipe.steps)));
+                  }
+                  
+                  // Navigate to the cooking instructions page
+                  navigate(`/cooking-instructions?${params.toString()}`);
+                }}
+              >
+                Start Cooking <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
           </div>
         </DialogFooter>
       </DialogContent>

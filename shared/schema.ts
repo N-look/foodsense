@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -21,6 +21,21 @@ export const inventoryItems = pgTable("inventory_items", {
   expiryDate: timestamp("expiry_date"),
 });
 
+// Define the past recipes table
+export const pastRecipes = pgTable("past_recipes", {
+  id: serial("id").primaryKey(),
+  recipeId: text("recipe_id").notNull(), // ID from the original recipe object
+  title: text("title").notNull(),
+  description: text("description"),
+  image: text("image_url"),
+  cookTime: text("cook_time"),
+  calories: integer("calories"),
+  ingredients: jsonb("ingredients").notNull().$type<string[]>(), // List of ingredients used
+  steps: jsonb("steps").$type<string[]>(), // Optional steps
+  youtubeVideoId: text("youtube_video_id"),
+  usedDate: timestamp("used_date").notNull().defaultNow(),
+});
+
 // Create insert schema for validation
 export const insertInventoryItemSchema = createInsertSchema(inventoryItems)
   .omit({
@@ -31,9 +46,18 @@ export const insertInventoryItemSchema = createInsertSchema(inventoryItems)
     expiryDate: z.string().optional().transform(val => val ? new Date(val) : undefined),
   });
 
+// Create insert schema for past recipes
+export const insertPastRecipeSchema = createInsertSchema(pastRecipes)
+  .omit({
+    id: true,
+    usedDate: true,
+  });
+
 // Export types
 export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
 export type InventoryItem = typeof inventoryItems.$inferSelect;
+export type InsertPastRecipe = z.infer<typeof insertPastRecipeSchema>;
+export type PastRecipe = typeof pastRecipes.$inferSelect;
 
 // Users table (from template)
 export const users = pgTable("users", {

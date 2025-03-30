@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertInventoryItemSchema } from "@shared/schema";
+import { insertInventoryItemSchema, insertPastRecipeSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import axios from "axios";
 import Anthropic from "@anthropic-ai/sdk";
@@ -424,6 +424,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res
         .status(500)
         .json({ message: "Failed to generate recipe suggestions" });
+    }
+  });
+  
+  // API routes for past recipes
+  app.get("/api/past-recipes", async (req: Request, res: Response) => {
+    try {
+      const recipes = await storage.getPastRecipes();
+      res.json(recipes);
+    } catch (err) {
+      console.error("Error fetching past recipes:", err);
+      res.status(500).json({ message: "Failed to fetch past recipes" });
+    }
+  });
+  
+  app.get("/api/past-recipes/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const recipe = await storage.getPastRecipeById(id);
+      
+      if (!recipe) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+      
+      res.json(recipe);
+    } catch (err) {
+      console.error("Error fetching past recipe:", err);
+      res.status(500).json({ message: "Failed to fetch past recipe" });
+    }
+  });
+  
+  app.post("/api/past-recipes", async (req: Request, res: Response) => {
+    try {
+      const validationResult = insertPastRecipeSchema.safeParse(req.body);
+      
+      if (!validationResult.success) {
+        const errorMessage = fromZodError(validationResult.error).message;
+        return res.status(400).json({ message: errorMessage });
+      }
+      
+      const recipe = await storage.createPastRecipe(validationResult.data);
+      res.status(201).json(recipe);
+    } catch (err) {
+      console.error("Error saving past recipe:", err);
+      res.status(500).json({ message: "Failed to save past recipe" });
+    }
+  });
+  
+  app.delete("/api/past-recipes/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const success = await storage.deletePastRecipe(id);
+      
+      if (!success) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+      
+      res.status(204).send();
+    } catch (err) {
+      console.error("Error deleting past recipe:", err);
+      res.status(500).json({ message: "Failed to delete past recipe" });
     }
   });
 
