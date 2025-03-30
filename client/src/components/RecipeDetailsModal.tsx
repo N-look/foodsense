@@ -15,7 +15,6 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Clock, Flame, Share2, ChefHat, ArrowRight, Check, ExternalLink, Bookmark } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
-import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
 interface RecipeDetailsModalProps {
@@ -230,7 +229,6 @@ export default function RecipeDetailsModal({
     "Plate and serve with garnish if desired."
   ];
 
-  const { toast } = useToast();
   const [isMarkingAsUsed, setIsMarkingAsUsed] = useState(false);
   
   // Handle favorite toggling
@@ -326,35 +324,12 @@ export default function RecipeDetailsModal({
         );
       }
       
-      // Display success message showing what was used
-      toast({
-        title: "Recipe Marked as Used",
-        description: (
-          <div>
-            <p>"{recipe.title}" has been added to your Past Recipes.</p>
-            {deductionMessage}
-          </div>
-        ),
-        duration: 7000
-      });
-      
-      // If there were ingredients not found, show a separate warning toast
-      if (ingredientsNotFound.length > 0 && notFoundMessage) {
-        toast({
-          title: "Some Ingredients Not Found",
-          description: notFoundMessage,
-          variant: "destructive",
-          duration: 7000
-        });
-      }
+      // Recipe is marked as used without any notifications
+      // Ingredients are automatically deducted from inventory silently
       
     } catch (error) {
+      // Silent error handling - log to console but don't show any UI notification
       console.error("Error marking recipe as used:", error);
-      toast({
-        title: "Error Saving Recipe",
-        description: "There was a problem saving this recipe or updating your inventory. Please try again.",
-        variant: "destructive"
-      });
     } finally {
       setIsMarkingAsUsed(false);
     }

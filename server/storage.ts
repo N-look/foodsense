@@ -195,3 +195,4 @@ export class MemStorage implements IStorage {
 
 // Export singleton instance of storage
 export const storage = new MemStorage();
+
