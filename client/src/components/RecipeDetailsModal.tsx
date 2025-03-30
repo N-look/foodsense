@@ -259,44 +259,82 @@ export default function RecipeDetailsModal({
         </ScrollArea>
         
         <DialogFooter className="bg-gray-50 p-4">
-          <div className="flex gap-2 w-full">
-            <Button variant="outline" className="flex-1" onClick={() => setIsOpen(false)}>
-              Close
-            </Button>
+          <div className="flex flex-col gap-2 w-full">
+            {/* Made Recipe button - uses ingredients and marks recipe as used */}
             <Button 
-              className="flex-1 bg-teal-600 hover:bg-teal-700"
+              className="w-full bg-purple-600 hover:bg-purple-700"
               onClick={() => {
-                // Close the modal
-                setIsOpen(false);
-                
-                // Create URL parameters with recipe information
-                const params = new URLSearchParams();
-                params.append('recipeId', recipe.id);
-                params.append('title', recipe.title);
-                params.append('image', recipe.image);
-                params.append('description', recipe.description);
-                
-                // Add YouTube video ID if available
-                if (recipe.youtubeVideoId) {
-                  params.append('videoId', recipe.youtubeVideoId);
-                }
-                
-                // Add recipe steps if available
-                if (recipe.steps && recipe.steps.length > 0) {
-                  params.append('steps', encodeURIComponent(JSON.stringify(recipe.steps)));
-                }
-                
-                // Add meal type if available (from recipe or from props)
-                if (recipe.mealType || mealType) {
-                  params.append('mealType', recipe.mealType || mealType || '');
-                }
-                
-                // Navigate to the cooking instructions page
-                navigate(`/cooking-instructions?${params.toString()}`);
+                // Deduct ingredients from inventory
+                fetch('/api/mark-recipe-used', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({
+                    recipeId: recipe.id,
+                    ingredients: recipe.ingredients,
+                    usedInventoryItems: recipe.usedInventoryItems
+                  }),
+                })
+                .then(response => {
+                  if (response.ok) {
+                    // Show success message
+                    alert("Recipe marked as made! Ingredients have been deducted from your inventory.");
+                    // Close the modal
+                    setIsOpen(false);
+                  } else {
+                    // Show error message
+                    alert("Failed to update inventory. Please try again.");
+                  }
+                })
+                .catch(error => {
+                  console.error('Error marking recipe as used:', error);
+                  alert("An error occurred. Please try again.");
+                });
               }}
             >
-              Start Cooking <ArrowRight className="h-4 w-4 ml-2" />
+              I Made This Recipe
             </Button>
+            
+            <div className="flex gap-2 w-full">
+              <Button variant="outline" className="flex-1" onClick={() => setIsOpen(false)}>
+                Close
+              </Button>
+              <Button 
+                className="flex-1 bg-teal-600 hover:bg-teal-700"
+                onClick={() => {
+                  // Close the modal
+                  setIsOpen(false);
+                  
+                  // Create URL parameters with recipe information
+                  const params = new URLSearchParams();
+                  params.append('recipeId', recipe.id);
+                  params.append('title', recipe.title);
+                  params.append('image', recipe.image);
+                  params.append('description', recipe.description);
+                  
+                  // Add YouTube video ID if available
+                  if (recipe.youtubeVideoId) {
+                    params.append('videoId', recipe.youtubeVideoId);
+                  }
+                  
+                  // Add recipe steps if available
+                  if (recipe.steps && recipe.steps.length > 0) {
+                    params.append('steps', encodeURIComponent(JSON.stringify(recipe.steps)));
+                  }
+                  
+                  // Add meal type if available (from recipe or from props)
+                  if (recipe.mealType || mealType) {
+                    params.append('mealType', recipe.mealType || mealType || '');
+                  }
+                  
+                  // Navigate to the cooking instructions page
+                  navigate(`/cooking-instructions?${params.toString()}`);
+                }}
+              >
+                Start Cooking <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
           </div>
         </DialogFooter>
       </DialogContent>

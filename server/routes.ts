@@ -436,6 +436,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .json({ message: "Failed to generate recipe suggestions" });
     }
   });
+  
+  // Handle marking a recipe as used and deducting ingredients from inventory
+  app.post("/api/mark-recipe-used", async (req: Request, res: Response) => {
+    const { recipeId, ingredients, usedInventoryItems } = req.body;
+    
+    if (!recipeId || !ingredients || !usedInventoryItems || !Array.isArray(ingredients) || !Array.isArray(usedInventoryItems)) {
+      return res.status(400).json({ error: "Invalid recipe data" });
+    }
+    
+    try {
+      // Get all inventory items
+      const inventoryItems = await storage.getInventoryItems();
+      
+      // Track which items were successfully updated
+      const updatedItems: number[] = [];
+      const errors: string[] = [];
+      
+      // For each used ingredient in the recipe
+      for (const itemName of usedInventoryItems) {
+        // Find matching inventory item (case insensitive)
+        const matchingItem = inventoryItems.find(item => 
+          item.name.toLowerCase().includes(itemName.toLowerCase()) || 
+          itemName.toLowerCase().includes(item.name.toLowerCase())
+        );
+        
+        if (matchingItem) {
+          // Parse current quantity or default to 1
+          let currentQuantity = 1;
+          if (matchingItem.quantity) {
+            currentQuantity = parseInt(matchingItem.quantity);
+            if (isNaN(currentQuantity)) currentQuantity = 1;
+          }
+          
+          // Reduce quantity by 1 or set to 0 if it would go negative
+          const newQuantity = Math.max(0, currentQuantity - 1);
+          
+          // Update the inventory item
+          const updated = await storage.updateInventoryItem(matchingItem.id, {
+            ...matchingItem,
+            quantity: newQuantity.toString()
+          });
+          
+          if (updated) {
+            updatedItems.push(matchingItem.id);
+          } else {
+            errors.push(`Failed to update ${matchingItem.name}`);
+          }
+        }
+      }
+      
+      // Store the used recipe in history (not implemented yet, but could be added in future)
+      // const historyEntry = { recipeId, usedAt: new Date().toISOString() };
+      
+      res.json({
+        success: true,
+        message: `Recipe marked as used. Updated ${updatedItems.length} inventory items.`,
+        updatedItemIds: updatedItems,
+        errors: errors.length > 0 ? errors : undefined
+      });
+    } catch (error) {
+      console.error("Error marking recipe as used:", error);
+      res.status(500).json({ error: "Failed to mark recipe as used" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;
