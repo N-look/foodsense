@@ -433,6 +433,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .replace(/(?:s|es|ies)$/, '')
             .trim();
           
+          // Helper function to normalize text even further by removing all non-alphanumeric characters
+          const getAlphaNumericOnly = (text: string) => {
+            return text.replace(/[^a-z0-9]/g, '');
+          };
+          
+          // Get alphanumeric-only version of ingredient
+          const alphaNumericIngredient = getAlphaNumericOnly(baseIngredient);
+          
           // Try different matching strategies in order of preference
           
           // Strategy 1: Direct exact matches
@@ -475,6 +483,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   word.length > 3 && baseInvName.includes(word)) ||
                   baseInvName.split(/\s+/).some((word: string) => 
                   word.length > 3 && baseIngredient.includes(word))) {
+                return true;
+              }
+            }
+          }
+          
+          // Strategy 5: Alphanumeric comparison (ignoring spaces, hyphens, etc.)
+          for (const item of inventoryItems) {
+            const invName = item.name.toLowerCase().trim();
+            const alphaNumericInvName = getAlphaNumericOnly(invName);
+            
+            if (alphaNumericInvName === alphaNumericIngredient ||
+                alphaNumericInvName.includes(alphaNumericIngredient) ||
+                alphaNumericIngredient.includes(alphaNumericInvName)) {
+              return true;
+            }
+          }
+          
+          // Strategy 6: Initial character matching with similar length
+          for (const item of inventoryItems) {
+            const invName = item.name.toLowerCase().trim();
+            
+            // Match if first 3 characters match and lengths are within 3 characters of each other
+            if (invName.length > 3 && 
+                baseIngredient.length > 3 &&
+                invName.substring(0, 3) === baseIngredient.substring(0, 3) &&
+                Math.abs(invName.length - baseIngredient.length) <= 3) {
+              return true;
+            }
+          }
+          
+          // Strategy 7: Common food types matching
+          // Define common food categories and equivalents
+          const foodCategories: Record<string, string[]> = {
+            'vegetable': ['carrot', 'pepper', 'onion', 'garlic', 'tomato', 'potato', 'broccoli', 'spinach', 'lettuce', 'cucumber'],
+            'fruit': ['apple', 'banana', 'orange', 'grape', 'berry', 'blueberry', 'strawberry', 'raspberry', 'blackberry', 'lemon', 'lime'],
+            'meat': ['beef', 'chicken', 'pork', 'turkey', 'lamb', 'steak', 'bacon', 'sausage'],
+            'dairy': ['milk', 'cheese', 'yogurt', 'butter', 'cream', 'egg']
+          };
+          
+          // Check if the ingredient falls into a food category
+          let ingredientCategory = '';
+          for (const [category, foods] of Object.entries(foodCategories)) {
+            if (foods.some(food => baseIngredient.includes(food))) {
+              ingredientCategory = category;
+              break;
+            }
+          }
+          
+          if (ingredientCategory) {
+            // Find inventory items in the same category
+            for (const item of inventoryItems) {
+              const invName = item.name.toLowerCase().trim();
+              const foods = foodCategories[ingredientCategory];
+              if (foods.some(food => invName.includes(food))) {
                 return true;
               }
             }
@@ -593,6 +655,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const baseText = cleanedFromModifiers
             .replace(/(?:s|es|ies)$/, '')
             .trim();
+          
+          // Helper function to normalize text even further by removing all non-alphanumeric characters
+          const getAlphaNumericOnly = (text: string) => {
+            return text.replace(/[^a-z0-9]/g, '');
+          };
             
           // Try different matching strategies in order of preference
           
@@ -629,7 +696,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const invName = item.name.toLowerCase().trim();
               const baseInvName = invName.replace(/(?:s|es|ies)$/, '').trim();
               
-              // Look for significant word matches
+              // Look for significant word matches (words with length > 3)
               return baseText.split(/\s+/).some((word: string) => 
                 word.length > 3 && baseInvName.includes(word)
               ) ||
@@ -637,6 +704,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 word.length > 3 && baseText.includes(word)
               );
             });
+          }
+          
+          // Strategy 5: Alphanumeric comparison (removing spaces, hyphens, etc.)
+          if (matches.length === 0) {
+            const baseAlphaNumeric = getAlphaNumericOnly(baseText);
+            matches = inventoryItems.filter(item => {
+              const invName = item.name.toLowerCase().trim();
+              const invAlphaNumeric = getAlphaNumericOnly(invName);
+              
+              // Check if the alphanumeric versions match
+              return invAlphaNumeric === baseAlphaNumeric ||
+                    invAlphaNumeric.includes(baseAlphaNumeric) ||
+                    baseAlphaNumeric.includes(invAlphaNumeric);
+            });
+          }
+          
+          // Strategy 6: Initial character matching with similar length
+          if (matches.length === 0) {
+            matches = inventoryItems.filter(item => {
+              const invName = item.name.toLowerCase().trim();
+              
+              // Match if first 3 characters match and lengths are within 3 characters of each other
+              return invName.length > 3 && 
+                     baseText.length > 3 &&
+                     invName.substring(0, 3) === baseText.substring(0, 3) &&
+                     Math.abs(invName.length - baseText.length) <= 3;
+            });
+          }
+          
+          // Strategy 7: Common food types matching
+          if (matches.length === 0) {
+            // Define common food categories and equivalents
+            const foodCategories: Record<string, string[]> = {
+              'vegetable': ['carrot', 'pepper', 'onion', 'garlic', 'tomato', 'potato', 'broccoli', 'spinach', 'lettuce', 'cucumber'],
+              'fruit': ['apple', 'banana', 'orange', 'grape', 'berry', 'blueberry', 'strawberry', 'raspberry', 'blackberry', 'lemon', 'lime'],
+              'meat': ['beef', 'chicken', 'pork', 'turkey', 'lamb', 'steak', 'bacon', 'sausage'],
+              'dairy': ['milk', 'cheese', 'yogurt', 'butter', 'cream', 'egg']
+            };
+            
+            // Check if the ingredient falls into a food category
+            let ingredientCategory = '';
+            for (const [category, foods] of Object.entries(foodCategories)) {
+              if (foods.some(food => baseText.includes(food))) {
+                ingredientCategory = category;
+                break;
+              }
+            }
+            
+            if (ingredientCategory) {
+              // Find inventory items in the same category
+              matches = inventoryItems.filter(item => {
+                const invName = item.name.toLowerCase().trim();
+                const foods = foodCategories[ingredientCategory];
+                return foods.some(food => invName.includes(food));
+              });
+            }
           }
           
           // Debug log

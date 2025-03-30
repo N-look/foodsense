@@ -139,7 +139,7 @@ export default function RecipeDetailsModal({
       const ingredientsNotFound: string[] = inventory.ingredientsNotFound || [];
       
       // Create a detailed list of deducted ingredients for the toast message
-      let deductionMessage = "";
+      let deductionMessage: React.ReactNode = null;
       if (deductedIngredients.length > 0) {
         // Construct a nicely formatted deduction summary 
         deductionMessage = (
@@ -158,7 +158,7 @@ export default function RecipeDetailsModal({
       }
       
       // Create a detailed warning for ingredients not found
-      let notFoundMessage = "";
+      let notFoundMessage: React.ReactNode = null;
       if (ingredientsNotFound.length > 0) {
         notFoundMessage = (
           <div className="space-y-2 mt-1">
@@ -190,7 +190,7 @@ export default function RecipeDetailsModal({
       });
       
       // If there were ingredients not found, show a separate warning toast
-      if (notFoundMessage) {
+      if (ingredientsNotFound.length > 0 && notFoundMessage) {
         toast({
           title: "Some Ingredients Not Found",
           description: notFoundMessage,
