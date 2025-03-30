@@ -108,30 +108,73 @@ export default function RecipeDetailsModal({
         youtubeVideoId: recipe.youtubeVideoId || null
       };
       
-      // Save to past recipes
+      // Save to past recipes and deduct ingredients from inventory
       const response = await fetch('/api/past-recipes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(pastRecipe)
+        body: JSON.stringify({
+          recipe: pastRecipe,
+          deductIngredients: true // Flag to instruct backend to deduct ingredients
+        })
       });
       
       if (!response.ok) {
         throw new Error(`HTTP error ${response.status}`);
       }
       
+      const result = await response.json();
+      
+      // Define types for inventory processing
+      interface DeductedIngredient {
+        name: string;
+        quantityUsed: number;
+        newQuantity: number;
+      }
+      
+      // Extract deducted ingredients information
+      const inventory = result.inventory || { deductedIngredients: [], ingredientsNotFound: [] };
+      const deductedIngredients: DeductedIngredient[] = inventory.deductedIngredients || [];
+      const ingredientsNotFound: string[] = inventory.ingredientsNotFound || [];
+      
+      // Create a list of deducted ingredients for the toast message
+      let deductionMessage = "";
+      if (deductedIngredients.length > 0) {
+        const ingredientsList = deductedIngredients
+          .map(item => `${item.name} (-${item.quantityUsed})`)
+          .join(", ");
+        deductionMessage = `Used ingredients: ${ingredientsList}`;
+      }
+      
+      // Create a warning for ingredients not found
+      let notFoundMessage = "";
+      if (ingredientsNotFound.length > 0) {
+        notFoundMessage = `Some ingredients weren't found in your inventory: ${ingredientsNotFound.join(", ")}`;
+      }
+      
+      // Display success message showing what was used
       toast({
-        title: "Recipe Saved",
-        description: `"${recipe.title}" has been added to your Past Recipes`,
-        duration: 3000
+        title: "Recipe Marked as Used",
+        description: `"${recipe.title}" has been added to your Past Recipes. ${deductionMessage}`,
+        duration: 5000
       });
+      
+      // If there were ingredients not found, show a separate warning toast
+      if (notFoundMessage) {
+        toast({
+          title: "Some Ingredients Not Found",
+          description: notFoundMessage,
+          variant: "destructive",
+          duration: 5000
+        });
+      }
       
     } catch (error) {
       console.error("Error marking recipe as used:", error);
       toast({
         title: "Error Saving Recipe",
-        description: "There was a problem saving this recipe. Please try again.",
+        description: "There was a problem saving this recipe or updating your inventory. Please try again.",
         variant: "destructive"
       });
     } finally {

@@ -456,15 +456,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/past-recipes", async (req: Request, res: Response) => {
     try {
-      const validationResult = insertPastRecipeSchema.safeParse(req.body);
-      
-      if (!validationResult.success) {
-        const errorMessage = fromZodError(validationResult.error).message;
-        return res.status(400).json({ message: errorMessage });
+      // Check if we're receiving the new format with recipe and deductIngredients flag
+      if (req.body.recipe && req.body.deductIngredients === true) {
+        // Extract recipe data
+        const recipeData = req.body.recipe;
+        const validationResult = insertPastRecipeSchema.safeParse(recipeData);
+        
+        if (!validationResult.success) {
+          const errorMessage = fromZodError(validationResult.error).message;
+          return res.status(400).json({ message: errorMessage });
+        }
+        
+        // Save the recipe first
+        const savedRecipe = await storage.createPastRecipe(validationResult.data);
+        
+        // Process ingredients to deduct from inventory
+        const deductedIngredients = [];
+        const ingredientsNotFound = [];
+        
+        // Get current inventory
+        const inventoryItems = await storage.getInventoryItems();
+        
+        // Process each ingredient in the recipe
+        for (const ingredientStr of recipeData.ingredients) {
+          // Try to extract quantity and item name from ingredient string
+          // Examples: "2 cups milk", "1/2 pound cheese", "3 large eggs"
+          // This regex attempts to capture quantity, unit, and ingredient name
+          const match = ingredientStr.match(/^([\d\/\.\s]+)(?:\s+([a-zA-Z]+))?\s+(.+)$/);
+          
+          if (match) {
+            const [_, quantityStr, unit, itemName] = match;
+            
+            // Convert quantity string to number (handling fractions)
+            let quantity = 0;
+            if (quantityStr.includes("/")) {
+              // Handle fractions like 1/2
+              const parts = quantityStr.split("/");
+              const numerator = parseFloat(parts[0].trim());
+              const denominator = parseFloat(parts[1].trim());
+              quantity = numerator / denominator;
+            } else {
+              quantity = parseFloat(quantityStr);
+            }
+            
+            // Find matching inventory item (ignoring case, looking for substring match)
+            const matchedItems = inventoryItems.filter(invItem => 
+              itemName.toLowerCase().includes(invItem.name.toLowerCase()) || 
+              invItem.name.toLowerCase().includes(itemName.toLowerCase())
+            );
+            
+            if (matchedItems.length > 0) {
+              // Use the first matched item
+              const inventoryItem = matchedItems[0];
+              
+              // Get current quantity and convert to number
+              const currentQuantity = parseFloat(inventoryItem.quantity || "0");
+              
+              // Calculate new quantity after deduction
+              // Use at least 1 as the deduction amount if quantity is NaN or 0
+              const deductionAmount = isNaN(quantity) || quantity === 0 ? 1 : quantity;
+              const newQuantity = Math.max(0, currentQuantity - deductionAmount);
+              
+              // Update the inventory item
+              await storage.updateInventoryItem(inventoryItem.id, {
+                quantity: newQuantity.toString()
+              });
+              
+              // Add to deducted ingredients list for reporting
+              deductedIngredients.push({
+                name: inventoryItem.name,
+                quantityUsed: deductionAmount,
+                newQuantity
+              });
+            } else {
+              // Ingredient not found in inventory
+              ingredientsNotFound.push(itemName);
+            }
+          } else {
+            // If no quantity found, just search for the ingredient name
+            const itemName = ingredientStr.toLowerCase();
+            const matchedItems = inventoryItems.filter(invItem => 
+              itemName.includes(invItem.name.toLowerCase()) || 
+              invItem.name.toLowerCase().includes(itemName)
+            );
+            
+            if (matchedItems.length > 0) {
+              // Use the first matched item
+              const inventoryItem = matchedItems[0];
+              
+              // Get current quantity
+              const currentQuantity = parseFloat(inventoryItem.quantity || "0");
+              
+              // Deduct 1 unit by default
+              const newQuantity = Math.max(0, currentQuantity - 1);
+              
+              // Update the inventory item
+              await storage.updateInventoryItem(inventoryItem.id, {
+                quantity: newQuantity.toString()
+              });
+              
+              // Add to deducted ingredients list
+              deductedIngredients.push({
+                name: inventoryItem.name,
+                quantityUsed: 1,
+                newQuantity
+              });
+            } else {
+              // Ingredient not found in inventory
+              ingredientsNotFound.push(ingredientStr);
+            }
+          }
+        }
+        
+        // Return the saved recipe along with ingredients deduction info
+        return res.status(201).json({
+          recipe: savedRecipe,
+          inventory: {
+            deductedIngredients,
+            ingredientsNotFound
+          }
+        });
+      } else {
+        // Original handling without deducting ingredients
+        const validationResult = insertPastRecipeSchema.safeParse(req.body);
+        
+        if (!validationResult.success) {
+          const errorMessage = fromZodError(validationResult.error).message;
+          return res.status(400).json({ message: errorMessage });
+        }
+        
+        const recipe = await storage.createPastRecipe(validationResult.data);
+        res.status(201).json(recipe);
       }
-      
-      const recipe = await storage.createPastRecipe(validationResult.data);
-      res.status(201).json(recipe);
     } catch (err) {
       console.error("Error saving past recipe:", err);
       res.status(500).json({ message: "Failed to save past recipe" });
