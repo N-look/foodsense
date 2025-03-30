@@ -57,7 +57,7 @@ export default function CookingInstructions() {
               variant="ghost" 
               size="icon" 
               className="mr-2 -ml-2" 
-              onClick={() => navigate('/')}
+              onClick={() => window.history.back()}
             >
               <ArrowLeft className="h-6 w-6" />
             </Button>
