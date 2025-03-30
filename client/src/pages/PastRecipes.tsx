@@ -89,7 +89,12 @@ export default function PastRecipes() {
               <div 
                 key={recipe.id} 
                 className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                onClick={() => {
+                onClick={(e) => {
+                  // Prevent any default navigation
+                  e.preventDefault();
+                  e.stopPropagation();
+                  
+                  // Set up recipe data for the modal
                   setSelectedRecipe({
                     id: recipe.recipeId,
                     title: recipe.title,
@@ -111,6 +116,8 @@ export default function PastRecipes() {
                     },
                     usedInventoryItems: []
                   });
+                  
+                  // Open the modal
                   setIsModalOpen(true);
                 }}
                 style={{ cursor: 'pointer' }}
