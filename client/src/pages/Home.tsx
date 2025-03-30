@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import InventoryItem from "@/components/InventoryItem";
 import Navigation from "@/components/Navigation";
+import RecipeDetailsModal from "@/components/RecipeDetailsModal";
 import { Button } from "@/components/ui/button";
 import { capitalizeWords } from "@/lib/utils";
 import { useInventory } from "@/hooks/useInventory";
@@ -46,6 +47,7 @@ export default function Home({ onStartNewSession }: HomeProps) {
   const [, navigate] = useLocation();
   const [filterLocation, setFilterLocation] = useState<string | null>(null);
   const [showInventoryDialog, setShowInventoryDialog] = useState(false);
+  const [selectedRecipe, setSelectedRecipe] = useState<any | null>(null);
   const { toast } = useToast();
   
   // Time of day greeting
@@ -405,7 +407,25 @@ export default function Home({ onStartNewSession }: HomeProps) {
                 <div 
                   key={recipe.id} 
                   className="bg-white rounded-xl overflow-hidden shadow-sm"
-                  onClick={() => navigate(recipe.recipeId ? `/cooking-instructions?recipeId=${recipe.recipeId}` : '/recipes')}
+                  onClick={() => {
+                    // Get full recipe details from pastRecipesData
+                    const fullRecipe = pastRecipesData.find((r: PastRecipe) => r.id === recipe.id);
+                    if (fullRecipe) {
+                      setSelectedRecipe({
+                        id: fullRecipe.recipeId,
+                        title: fullRecipe.title,
+                        description: fullRecipe.description,
+                        ingredients: fullRecipe.ingredients,
+                        usedInventoryItems: fullRecipe.ingredients,
+                        cookTime: fullRecipe.cookTime,
+                        calories: fullRecipe.calories,
+                        image: fullRecipe.image,
+                        isFavorite: false,
+                        steps: fullRecipe.steps,
+                        youtubeVideoId: fullRecipe.youtubeVideoId || undefined
+                      });
+                    }
+                  }}
                   style={{ cursor: 'pointer' }}
                 >
                   <div className="aspect-square bg-gray-200 relative">
@@ -505,6 +525,17 @@ export default function Home({ onStartNewSession }: HomeProps) {
       </Dialog>
 
       <Navigation activePage="home" />
+      
+      {/* Recipe Details Modal */}
+      {selectedRecipe && (
+        <RecipeDetailsModal 
+          recipe={selectedRecipe}
+          open={!!selectedRecipe}
+          onOpenChange={(open) => {
+            if (!open) setSelectedRecipe(null);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -114,7 +114,7 @@ export default function PastRecipes() {
                       sugar: 10,
                       sodium: 400
                     },
-                    usedInventoryItems: []
+                    usedInventoryItems: recipe.ingredients || []
                   });
                   
                   // Open the modal
