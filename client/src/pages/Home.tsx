@@ -62,24 +62,22 @@ export default function Home({ onStartNewSession }: HomeProps) {
 
   // Get inventory hooks
   const { 
-    getInventoryByLocation, 
     updateInventoryItem,
     deleteInventoryItem,
     inventoryItems: allInventoryItems,
-    isLoading: isLoadingAll
+    isLoading: isLoadingAll,
+    getItemsByLocation,
+    getLoadingStateByLocation
   } = useInventory();
   
-  // Get location-specific inventory items if a filter is applied
-  const { 
-    data: filteredInventoryItems = [], 
-    isLoading: isLoadingFiltered 
-  } = filterLocation 
-    ? getInventoryByLocation(filterLocation)
-    : { data: allInventoryItems, isLoading: isLoadingAll };
-  
-  // Use the appropriate inventory items based on filter
-  const inventoryItems = filterLocation ? filteredInventoryItems : allInventoryItems;
-  const isLoading = filterLocation ? isLoadingFiltered : isLoadingAll;
+  // Use the helper functions to get the appropriate items and loading state
+  const inventoryItems = filterLocation 
+    ? getItemsByLocation(filterLocation)
+    : allInventoryItems;
+    
+  const isLoading = filterLocation
+    ? getLoadingStateByLocation(filterLocation)
+    : isLoadingAll;
 
   // Handle filter change
   const handleFilterChange = (location: string | null) => {
